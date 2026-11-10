@@ -793,7 +793,11 @@ function card(s, i) {
     ? `<button class="p" data-act="Promoted">Promote<kbd>P</kbd></button>
        <button class="l" data-act="Parked">Park<kbd>L</kbd></button>
        <button class="k" data-act="Killed">Kill<kbd>X</kbd></button>`
-    : `<button data-act="New">Back to New<kbd>U</kbd></button>`;
+    : s.status === "Killed"
+      ? `<button data-act="New">Back to New<kbd>U</kbd></button>`
+      // Promoted and Parked can still be killed, without a detour through New
+      : `<button data-act="New">Back to New<kbd>U</kbd></button>
+         <button class="k" data-act="Killed">Kill<kbd>X</kbd></button>`;
   return `<article class="card ${i === sel ? "sel" : ""}" data-id="${s.video_id}" data-i="${i}">
     <a class="thumb" href="${s.url}" target="_blank" rel="noopener">
       <img loading="lazy" src="https://i.ytimg.com/vi/${s.video_id}/mqdefault.jpg" alt="">
@@ -1453,7 +1457,7 @@ document.addEventListener("keydown", e => {
   else if (!s) return;
   else if (k === "p" && tab === "New") setStatus(s.video_id, "Promoted");
   else if (k === "l" && tab === "New") setStatus(s.video_id, "Parked");
-  else if (k === "x" && tab === "New") setStatus(s.video_id, "Killed");
+  else if (k === "x" && tab !== "Killed") setStatus(s.video_id, "Killed");
   else if (k === "u" && tab !== "New") setStatus(s.video_id, "New");
   else if (k === "o") window.open(s.url, "_blank");
   else return;
