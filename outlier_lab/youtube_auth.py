@@ -39,7 +39,10 @@ def _client():
 
 
 def redirect_uri(port):
-    return f"http://localhost:{port}/oauth/callback"
+    # PUBLIC_URL (e.g. https://outlier-lab.tail1234.ts.net) when it runs on a server;
+    # that exact .../oauth/callback must be listed in the Google Cloud OAuth client too
+    base = os.environ.get("PUBLIC_URL", "").rstrip("/") or f"http://localhost:{port}"
+    return f"{base}/oauth/callback"
 
 
 def auth_url(port):

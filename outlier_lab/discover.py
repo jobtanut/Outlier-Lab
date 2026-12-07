@@ -9,6 +9,7 @@ Two stages, so search finds pass the same gate as competitor videos:
   2. Real gate: work out that channel's same-period average (outlier_filter.score_channel)
      and keep the video only if it passes its bar (3x / 5x / 10x by channel size).
 """
+import re
 from datetime import datetime, timedelta, timezone
 
 from . import outlier_filter as of
@@ -23,6 +24,9 @@ SEARCH_DAYS = 21
 # 1x (not 2x): a 1-3 week old video with views equal to its channel's subscribers is already
 # a strong sign; 2x let almost nothing through to the real check.
 BREAKOUT_VIEWS_PER_SUB = 1.0
+# Titles in scripts the audience can't read (Indic, Arabic, CJK, Cyrillic, Korean): same ranges as
+# FIT_FOREIGN in static/index.html. Dropped before the paid baseline check; they were never promoted.
+FOREIGN_SCRIPT = re.compile("[\u0900-\u0DFF\u0600-\u06FF\u3040-\u30FF\u4E00-\u9FFF\u0400-\u04FF\uAC00-\uD7AF]")
 MAX_CANDIDATE_CHANNELS = 40  # caps stage-2 quota (~2-12 units per channel)
 
 
@@ -71,6 +75,7 @@ def find_candidates(keywords, key, lookback, skip_channels, progress=lambda msg,
     videos = [v for v in video_details(found, key)
               if v["channel_id"] not in skip_channels
               and v["seconds"] > of.SHORTS_MAX_SECONDS
+              and not FOREIGN_SCRIPT.search(v["title"])
               and of.MIN_AGE_DAYS <= v["age_days"] <= lookback]
     channels = channel_info({v["channel_id"] for v in videos}, key)
     candidates = {}

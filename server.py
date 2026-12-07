@@ -14,9 +14,10 @@ import os
 import re
 import sqlite3
 import threading
+import time
 import urllib.error
 import urllib.parse
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -29,6 +30,12 @@ DB_PATH = Path(os.environ.get("SCOUT_DB", ROOT / "data" / "scout.db"))
 INDEX = ROOT / "static" / "index.html"
 PORT = int(os.environ.get("SCOUT_PORT", 8765))
 LOOKBACK_DAYS = int(os.environ.get("SCOUT_LOOKBACK_DAYS", 90))
+# Daily automatic scout, e.g. SCOUT_DAILY_AT=06:00 (local time below). Off when unset,
+# so a copy running on the Mac doesn't scout alongside the server.
+DAILY_SCOUT_AT = os.environ.get("SCOUT_DAILY_AT", "")
+LOCAL_TZ = timezone(timedelta(hours=float(os.environ.get("SCOUT_TZ_HOURS", 7))))  # Bangkok, no DST
+# 127.0.0.1 keeps it private to this machine; on the server Tailscale forwards HTTPS to it
+HOST = os.environ.get("SCOUT_HOST", "127.0.0.1")
 STATUSES = ("New", "Promoted", "Parked", "Killed")
 GROUPS = ("Direct", "Adjacent", "Global")
 LANGS = ("TH", "EN")
@@ -308,6 +315,27 @@ def scout_thread(scopes):
         scout_state.update(running=False, last_run=now_iso(), units=of.QUOTA["units"])
 
 
+def daily_scheduler():
+    """Run one full scout a day at DAILY_SCOUT_AT. The day it last ran is kept in kv, so a
+    restart doesn't scout twice; if the server was down at that time it scouts once it's back."""
+    hh, mm = map(int, DAILY_SCOUT_AT.split(":"))
+    while True:
+        now = datetime.now(LOCAL_TZ)
+        today = now.date().isoformat()
+        with db() as conn:
+            row = conn.execute("SELECT value FROM kv WHERE key='daily_scout'").fetchone()
+        if (now.hour, now.minute) >= (hh, mm) and (not row or row[0] != today) and not scout_state["running"]:
+            with write_lock, db() as conn:
+                conn.execute("INSERT INTO kv (key, value, updated) VALUES ('daily_scout', ?, ?)"
+                             " ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated=excluded.updated",
+                             (today, now_iso()))
+            print(f"Daily scout starting ({today})", flush=True)
+            scout_state.update(running=True, error=None, progress=0, cancel=False, message="Daily scout: starting…")
+            scout_thread(set(SCOUT_SCOPES))
+            print(f"Daily scout done: {scout_state['error'] or scout_state['message']}", flush=True)
+        time.sleep(60)
+
+
 # --- pasted videos -----------------------------------------------------------
 
 def video_id_from(text):
@@ -481,7 +509,18 @@ def expire_killed():
         conn.execute(f"DELETE FROM signals WHERE status = 'Killed' AND {cutoff}")
 
 
+def kill_outdated(status="New"):
+    """Move cards in one tab that were published more than OUTDATED_DAYS ago to Killed, where the
+    normal 30-day kill expiry takes over. New is done automatically; Parked and Promoted only
+    when you press their button, so triaged ideas never vanish without you choosing it."""
+    with write_lock, db() as conn:
+        return conn.execute("UPDATE signals SET status = 'Killed', killed_at = ? WHERE status = ?"
+                            " AND julianday('now') - julianday(COALESCE(published_at, published))"
+                            f" > {OUTDATED_DAYS}", (now_iso(), status)).rowcount
+
+
 def state():
+    kill_outdated()
     expire_killed()
     with db() as conn:
         channels = [dict(r) for r in conn.execute("SELECT * FROM channels ORDER BY grp, title")]
@@ -635,6 +674,13 @@ class Handler(BaseHTTPRequestHandler):
                     lambda progress: refresh_my_channel(progress, sections),), daemon=True).start()
                 return self.send_json(state())
 
+            if parts == ["api", "signals", "kill-outdated"]:
+                status = self.body().get("status")
+                if status not in ("Parked", "Promoted"):
+                    return self.send_json({"error": "Only Parked or Promoted"}, 400)
+                n = kill_outdated(status)
+                return self.send_json({**state(), "message": f"Killed {n} outdated {status} cards"})
+
             if parts == ["api", "stop"]:
                 if scout_state["running"]:
                     scout_state.update(cancel=True, message="Stopping after the current step…")
@@ -708,12 +754,6 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_DELETE(self):
         parts = self.path.strip("/").split("/")
-        if parts == ["api", "signals", "outdated"]:
-            # Same rule as the board's red Outdated tag: published more than a year ago
-            with write_lock, db() as conn:
-                n = conn.execute("DELETE FROM signals WHERE julianday('now') - julianday("
-                                 f"COALESCE(published_at, published)) > {OUTDATED_DAYS}").rowcount
-            return self.send_json({**state(), "message": f"Removed {n} outdated cards"})
         table = {"channels": "channels", "keywords": "keywords"}.get(parts[1] if len(parts) == 3 else "")
         if parts[0] == "api" and table:
             with write_lock, db() as conn:
@@ -759,5 +799,8 @@ if __name__ == "__main__":
     apply_current_bars()
     with write_lock, db() as conn:  # cards killed before kills had a date start their 30 days now
         conn.execute("UPDATE signals SET killed_at=? WHERE status='Killed' AND killed_at IS NULL", (now_iso(),))
-    print(f"Outlier Lab running at http://localhost:{PORT}")
-    ThreadingHTTPServer(("127.0.0.1", PORT), Handler).serve_forever()
+    if DAILY_SCOUT_AT:
+        threading.Thread(target=daily_scheduler, daemon=True).start()
+        print(f"Daily scout on at {DAILY_SCOUT_AT} (UTC{LOCAL_TZ.utcoffset(None).total_seconds() / 3600:+g})")
+    print(f"Outlier Lab running at http://localhost:{PORT}", flush=True)
+    ThreadingHTTPServer((HOST, PORT), Handler).serve_forever()

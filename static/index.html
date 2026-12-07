@@ -404,7 +404,7 @@
     <div class="prow foot">
       <span id="rules"></span>
       <span class="foot-actions">
-        <button class="link danger" id="removeOutdated" hidden></button>
+        <button class="link danger" id="killOutdated" hidden></button>
         <button class="link" id="resetFilters">Reset filters</button>
       </span>
     </div>
@@ -502,7 +502,7 @@ async function api(path, opts = {}) {
     body: opts.body ? JSON.stringify(opts.body) : undefined });
   const data = await r.json();
   if (!r.ok) throw new Error(data.error || "Request failed");
-  S = data; render(); return data;
+  S = data; buildFit(); render(); return data;
 }
 
 // --- range filters (subscribers, video length): quick picks + slider + text boxes ---
@@ -599,12 +599,17 @@ const activeRanges = () => Object.keys(RANGES).filter(k => rangeOf(k).some(v => 
 // Topic clusters are stems matched inside titles (Thai has no spaces, so substrings).
 const FIT_CLUSTERS = {
   "money & freelance": ["หาเงิน", "รายได้", "ฟรีแลนซ์", "freelance", "fastwork", "รวย", "เงิน", "money", "income",
-    "side hustle", "งานออนไลน์", "อาชีพเสริม", "ลงทุน", "invest", "wealth", "rich", "business", "ธุรกิจ"],
+    "side hustle", "งานออนไลน์", "อาชีพเสริม", "ลงทุน", "invest", "wealth", "rich", "business", "ธุรกิจ",
+    "remote job", "tax", "20s", "อายุ 20", "agency"],
+  "creator & personal brand": ["content", "คอนเทนต์", "youtube", "ยูทูบ", "creator", "personal brand", "แบรนด์",
+    "brand", "funnel", "views", "viral", "editing", "film", "1-person", "one person", "คนเดียว", "audience"],
   "discipline & self-change": ["วินัย", "monk mode", "discipline", "consisten", "นิสัย", "habit", "เปลี่ยนตัวเอง",
-    "เปลี่ยนชีวิต", "พัฒนาตัวเอง", "self improvement", "journal", "comfort zone", "มั่นใจ", "confiden"],
+    "เปลี่ยนชีวิต", "พัฒนาตัวเอง", "self improvement", "journal", "comfort zone", "มั่นใจ", "confiden",
+    "reinvent", "future self", "quit", "ลาออก", "ตื่นเช้า", "grit", "unfair advantage"],
   "time & focus": ["บริหารเวลา", "เวลา", "time", "focus", "โฟกัส", "สมาธิ", "productiv", "deep work", "flow",
-    "social media", "detox", "โซเชียล", "dopamine", "โดพามีน"],
-  "learning & systems": ["เรียน", "learn", "study", "อ่าน", "สมอง", "brain", "ระบบ", "system", "เป้าหมาย", "goal"],
+    "social media", "detox", "โซเชียล", "dopamine", "โดพามีน", "doomscroll"],
+  "learning & systems": ["เรียน", "learn", "study", "studying", "อ่าน", "สมอง", "brain", "ระบบ", "system", "เป้าหมาย",
+    "goal", "intelligence", "memory", "forget", "remember", "iq", "psychology", "จิตวิทยา", "notebook", "to do"],
 };
 const FIT_EXPERIMENT = /ลอง|ผมลอง|\d+\s*(วัน|ปี|เดือน|days?|months?|years?)|i tried|tried|how i |experiment/i;
 const FIT_HOWTO = /วิธี|how to|\d+\s*(วิธี|ข้อ|นิสัย|สิ่ง|ways|things|habits|tips|rules)|ขั้นตอน|step/i;
@@ -621,10 +626,16 @@ function buildFit() {
   for (const [c, stems] of Object.entries(FIT_CLUSTERS)) {
     const demand = (M.search_terms || []).filter(r => has(r.insightTrafficSourceDetail, stems)).reduce((a, r) => a + r.views, 0);
     const proof = M.videos.filter(v => v.score >= 2 && has(v.title, stems)).reduce((a, v) => a + Math.log2(v.score), 0);
-    raw[c] = { demand, proof };
+    // Taste: cards you promoted on this topic, minus half the ones you killed (never below 0)
+    const n = st => S.signals.filter(s => s.status === st && has(s.title, stems)).length;
+    const taste = Math.max(0, n("Promoted") - 0.5 * n("Killed"));
+    raw[c] = { demand, proof, taste };
   }
-  const maxD = Math.max(1, ...Object.values(raw).map(r => r.demand)), maxP = Math.max(1, ...Object.values(raw).map(r => r.proof));
-  const weights = Object.fromEntries(Object.entries(raw).map(([c, r]) => [c, 0.5 * r.demand / maxD + 0.5 * r.proof / maxP]));
+  const max = k => Math.max(1, ...Object.values(raw).map(r => r[k]));
+  const maxD = max("demand"), maxP = max("proof"), maxT = max("taste");
+  // Your viewers (demand + your own outliers) and your own picks count equally
+  const weights = Object.fromEntries(Object.entries(raw).map(([c, r]) =>
+    [c, 0.25 * r.demand / maxD + 0.25 * r.proof / maxP + 0.5 * r.taste / maxT]));
   const top = Math.max(...Object.values(weights));
   Object.keys(weights).forEach(c => weights[c] /= top);
   FIT = { weights, has, terms: (M.search_terms || []).slice(0, 25).map(r => r.insightTrafficSourceDetail),
@@ -671,6 +682,7 @@ function visible() {
 }
 
 function render() {
+  renderKillOutdated();
   const counts = Object.fromEntries(STATUSES.map(st => [st, S.signals.filter(s => s.status === st).length]));
   $("tabs").innerHTML = STATUSES.map(st =>
     `<button class="tab ${st === tab ? "on" : ""}" data-tab="${st}">${st}<b>${counts[st]}</b></button>`).join("")
@@ -719,7 +731,6 @@ function render() {
      ${tab === "New" ? "Run the scout to pull fresh outliers from your watchlist and keyword searches." : ""}</div>`;
 
   $("sugBadge").textContent = S.suggested.length || "";
-  renderOutdatedButton();
   fitBar();
   $("sugCount").textContent = S.suggested.length;
   renderWatchlist();
@@ -922,23 +933,24 @@ document.addEventListener("paste", e => {
 });
 $("kwKind").onchange = () => { $("kwPillar").hidden = $("kwKind").value === "format"; };
 
-// Remove every card older than OUTDATED_DAYS, in all tabs. Click twice to confirm.
-function renderOutdatedButton() {
-  const b = $("removeOutdated");
+// Parked and Promoted: one button per tab to kill its outdated cards. Click twice to confirm.
+// (Outdated New cards are killed automatically by the server.)
+function renderKillOutdated() {
+  const b = $("killOutdated");
   if (b.dataset.armed) return;
-  const n = S.signals.filter(s => ageDays(s) > OUTDATED_DAYS).length;
-  b.hidden = !n;
-  b.textContent = `Remove ${n} outdated`;
+  const n = S.signals.filter(s => s.status === tab && ageDays(s) > OUTDATED_DAYS).length;
+  b.hidden = !n || !["Parked", "Promoted"].includes(tab);
+  b.textContent = `Kill ${n} outdated in ${tab}`;
 }
-$("removeOutdated").onclick = async () => {
-  const b = $("removeOutdated");
+$("killOutdated").onclick = async () => {
+  const b = $("killOutdated");
   if (!b.dataset.armed) {
-    b.dataset.armed = "1"; b.textContent = "Click again to remove them from every tab";
-    setTimeout(() => { delete b.dataset.armed; renderOutdatedButton(); }, 3000);
+    b.dataset.armed = "1"; b.textContent = `Click again to kill them`;
+    setTimeout(() => { delete b.dataset.armed; renderKillOutdated(); }, 3000);
     return;
   }
   delete b.dataset.armed;
-  await api("/api/signals/outdated", { method: "DELETE" });
+  await api("/api/signals/kill-outdated", { method: "POST", body: { status: tab } });
 };
 
 $("resetFilters").onclick = () => {
