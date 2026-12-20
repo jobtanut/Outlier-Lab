@@ -453,6 +453,30 @@ def cached(key, fetch, fresh=False):
     return value
 
 
+def channel_avatars(ids):
+    """{channel_id: avatar url} for the Thumbnails page feed. Kept for 30 days per channel;
+    the misses are fetched 50 to a call (1 API unit each)."""
+    ids = [c for c in dict.fromkeys(ids) if re.fullmatch(r"UC[\w-]{22}", c)][:200]
+    out, missing, fresh_after = {}, [], datetime.now(timezone.utc) - timedelta(days=30)
+    with db() as conn:
+        for cid in ids:
+            row = conn.execute("SELECT value, updated FROM kv WHERE key=?", (f"avatar:{cid}",)).fetchone()
+            if row and datetime.fromisoformat(row[1]) > fresh_after:
+                out[cid] = json.loads(row[0])
+            else:
+                missing.append(cid)
+    key = of.load_key()
+    for chunk in discover.batched(missing):
+        for c in of.get("channels", key, part="snippet", id=",".join(chunk))["items"]:
+            t = c["snippet"].get("thumbnails", {})
+            out[c["id"]] = (t.get("default") or t.get("medium") or {}).get("url")
+            with write_lock, db() as conn:
+                conn.execute("INSERT INTO kv (key, value, updated) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE"
+                             " SET value=excluded.value, updated=excluded.updated",
+                             (f"avatar:{c['id']}", json.dumps(out[c["id"]]), now_iso()))
+    return out
+
+
 def video_deep(vid, peers, fresh=False):
     """Everything the video page needs beyond the saved channel data: launch curves for the video
     and its comparison set, its recent daily views, and its traffic sources and search terms.
@@ -760,6 +784,13 @@ class Handler(BaseHTTPRequestHandler):
         if url.path == "/api/mychannel/hold30":
             try:
                 return self.send_json(hold30())
+            except Exception as e:
+                return self.send_json({"error": api_error(e)}, 400)
+        if url.path == "/api/avatars":
+            # ?ids=UC...,UC... → {id: avatar url}, for the Thumbnails page
+            ids = urllib.parse.parse_qs(url.query).get("ids", [""])[0].split(",")
+            try:
+                return self.send_json(channel_avatars(ids))
             except Exception as e:
                 return self.send_json({"error": api_error(e)}, 400)
         if url.path == "/api/competitors":

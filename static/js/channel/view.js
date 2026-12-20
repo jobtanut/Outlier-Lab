@@ -10,13 +10,17 @@ function renderMeView() {
       <p class="hint" style="margin-top:12px">Needs YouTube connected: Sources → My channel.</p></div>`;
     return;
   }
+  // The Packaging page keeps its own inputs: a scout poll redrawing it would wipe what you're typing
+  if (view === "packaging" && $("thumbLab")) return;
   const d = diagnose();
   const pages = {
     dash: dashHTML, overview: channelOverviewHTML, videos: videosHTML, deep: deepHTML, audience: audienceHTML,
     video: videoPageHTML, competitors: competitorsHTML, competitor: competitorPageHTML,
+    packaging: thumbsHTML,
   };
   v.innerHTML = (sectionOf(view) === "channel" ? channelMenu() : "") + pages[view](d);
   drawCharts(d);
+  if (view === "packaging") drawThumbStage();
 }
 
 // The menu across the top of every Channel page

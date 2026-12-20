@@ -17,6 +17,7 @@ The sidebar has four sections. Channel has its own menu across the top of the pa
 | Competitors | All `#competitors` | `js/competitors/list.js` |
 | | One channel `#competitor/<id>` | `js/competitors/channel.js` |
 | Ideas | `#ideas` | `js/ideas/*.js` (the outlier scout) |
+| Packaging | `#packaging` | `js/pages/packaging.js` + `css/packaging.css` (up to 3 thumbnail/title variants in a mock YouTube feed of your Promoted outliers: home, search, up next, mobile; nothing saved) |
 
 Shared code:
 

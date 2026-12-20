@@ -12,9 +12,10 @@ setInterval(() => { if (youtube && !youtube.connected) checkYouTube(); }, 20000)
 //   #video/<id>                    one of your videos (inside Channel)
 //   #competitors, #competitor/<id> Competitors: all of them, or one channel
 //   #ideas                         Ideas (outlier scout)
-const SECTIONS = { dash: "Dashboard", channel: "Channel", competitors: "Competitors", ideas: "Ideas" };
+//   #packaging                     Packaging: test thumbnail/title variants in a mock YouTube feed
+const SECTIONS = { dash: "Dashboard", channel: "Channel", competitors: "Competitors", ideas: "Ideas", packaging: "Packaging" };
 const CHANNEL_TABS = { overview: "Overview", videos: "Videos", deep: "Deep analysis", audience: "Audience" };
-const OLD_HASHES = { videos: "channel/videos", audience: "channel/audience" };   // links from before the Channel section
+const OLD_HASHES = { videos: "channel/videos", audience: "channel/audience", thumbs: "packaging" };   // links from before the Channel section
 
 function sectionOf(v) {
   return v in CHANNEL_TABS || v === "video" ? "channel" : v === "competitor" ? "competitors" : v;
