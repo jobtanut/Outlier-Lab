@@ -140,8 +140,11 @@ def my_channel():
 
 def status():
     try:
-        cid, title, subs = my_channel()
-        return {"connected": True, "channel_id": cid, "title": title, "subscribers": subs}
+        ch = get("https://www.googleapis.com/youtube/v3/channels", part="snippet,statistics", mine="true")["items"][0]
+        sn, thumbs = ch["snippet"], ch["snippet"].get("thumbnails", {})
+        return {"connected": True, "channel_id": ch["id"], "title": sn["title"], "handle": sn.get("customUrl", ""),
+                "avatar": (thumbs.get("medium") or thumbs.get("default") or {}).get("url", ""),
+                "subscribers": int(ch["statistics"].get("subscriberCount", 0))}
     except NotConnected as e:
         return {"connected": False, "reason": str(e)}
     except Exception as e:

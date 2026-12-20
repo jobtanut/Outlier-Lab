@@ -1,0 +1,29 @@
+/* Loaded last on purpose: type scale, spacing, focus/pressed states, shadows and the toast.
+   These rules override earlier files, so keep this file at the end. */
+
+/* ===== UI/UX pass: type scale 12·13·15·19·24·48, 4px spacing, states, focus, depth ===== */
+.page-title, .box-h h2, .vhead h2, .hl-score, .verdict .v-label, .kpi b, .empty h2 { letter-spacing: -.025em; line-height: 1.15; }
+.page-title { font-size: 24px; }
+.box-h.sec { margin: 4px 0 -8px; }
+#meView, .row { gap: 24px; }
+/* light mode: cards get a soft shadow; floating things a stronger one. Dark mode: lighter cards, no shadow */
+.box { box-shadow: 0 1px 2px rgba(0,40,70,.04), 0 4px 12px rgba(0,40,70,.04); }
+.dark-box { box-shadow: 0 8px 24px -12px rgba(0,30,50,.35); }
+:root[data-theme="dark"] .box { box-shadow: none; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .box { box-shadow: none; } }
+/* keyboard focus everywhere */
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 8px; }
+.nav a:focus-visible { outline-color: var(--sky); }
+/* pressed + disabled states */
+.btn:active:not(:disabled), .pill-btn:active, .rbtn:active:not(:disabled), .chip:active, .topic:active,
+.profile-btn:active, .pm-item:active, .seg button:active, .icon-btn:active { transform: translateY(1px) scale(.98); }
+.pill-btn:active { filter: brightness(.94); }
+.btn:disabled, .rbtn:disabled { opacity: .5; cursor: not-allowed; }
+.topic { transition: border-color .15s, transform .1s; } .topic:hover { border-color: color-mix(in srgb, var(--accent-ink) 40%, transparent); }
+.rbtn { padding: 4px 8px; }
+.hl-note .st { font-weight: 700; }
+/* toast: confirms a finished refresh or scout */
+.toast { position: fixed; z-index: 40; left: 50%; bottom: 24px; transform: translateX(-50%); max-width: min(560px, calc(100% - 32px));
+  background: var(--ink-card); color: #fff; border-radius: 999px; padding: 12px 20px; font-size: 13px; font-weight: 600;
+  box-shadow: 0 12px 32px rgba(0,20,40,.3); }
+.toast.bad { background: var(--bad); }

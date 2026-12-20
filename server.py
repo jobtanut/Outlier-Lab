@@ -27,7 +27,10 @@ from outlier_lab import outlier_filter as of
 ROOT = Path(__file__).resolve().parent
 # Env overrides exist for testing (e.g. a 90-day run into a throwaway db)
 DB_PATH = Path(os.environ.get("SCOUT_DB", ROOT / "data" / "scout.db"))
-INDEX = ROOT / "static" / "index.html"
+STATIC = ROOT / "static"
+INDEX = STATIC / "index.html"
+# Page assets the browser may fetch: /css/*.css and /js/**/*.js under static/
+ASSET_TYPES = {".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8"}
 PORT = int(os.environ.get("SCOUT_PORT", 8765))
 LOOKBACK_DAYS = int(os.environ.get("SCOUT_LOOKBACK_DAYS", 90))
 # Daily automatic scout, e.g. SCOUT_DAILY_AT=06:00 (local time below). Off when unset,
@@ -40,7 +43,7 @@ STATUSES = ("New", "Promoted", "Parked", "Killed")
 GROUPS = ("Direct", "Adjacent", "Global")
 LANGS = ("TH", "EN")
 SCOUT_SCOPES = ("channels", "keywords", "formats")  # any mix can be scouted in one run
-OUTDATED_DAYS = 365  # matches OUTDATED_DAYS in static/index.html
+OUTDATED_DAYS = 365  # matches OUTDATED_DAYS in static/js/core.js
 # An off-watchlist channel is suggested after this many outliers,
 # or one outlier at least this many times its pass bar
 SUGGEST_MIN_HITS = 2
@@ -429,6 +432,52 @@ def refresh_my_channel(progress, sections=my_channel.SECTIONS):
     return f"My channel: refreshed {what}" + (f" ({', '.join(failed)} unavailable)" if failed else "")
 
 
+CACHE_HOURS = 20   # deep-dive data older than this is fetched again
+
+
+def cached(key, fetch, fresh=False):
+    """kv-backed cache for deep-dive pieces. `fetch` returns (value, permanent): a permanent value
+    (a launch curve whose 90 days are over) is never fetched again."""
+    with db() as conn:
+        row = conn.execute("SELECT value, updated FROM kv WHERE key=?", (key,)).fetchone()
+    if row and not fresh:
+        saved = json.loads(row[0])
+        age = datetime.now(timezone.utc) - datetime.fromisoformat(row[1])
+        if saved.get("permanent") or age < timedelta(hours=CACHE_HOURS):
+            return saved["value"]
+    value, permanent = fetch()
+    with write_lock, db() as conn:
+        conn.execute("INSERT INTO kv (key, value, updated) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE"
+                     " SET value=excluded.value, updated=excluded.updated",
+                     (key, json.dumps({"value": value, "permanent": permanent}, ensure_ascii=False), now_iso()))
+    return value
+
+
+def video_deep(vid, peers, fresh=False):
+    """Everything the video page needs beyond the saved channel data: launch curves for the video
+    and its comparison set, its recent daily views, and its traffic sources and search terms.
+    Peers' curves are fetched in parallel; after the first visit nearly all of it comes from cache."""
+    from concurrent.futures import ThreadPoolExecutor
+    with db() as conn:
+        mine = conn.execute("SELECT value FROM kv WHERE key='my_channel'").fetchone()
+    published = {v["id"]: v["published"] for v in json.loads(mine[0]).get("videos", [])} if mine else {}
+    if vid not in published:
+        raise ValueError("Not one of your long-form videos (refresh Videos first)")
+    ids = [vid] + [p for p in peers if p in published and p != vid]
+
+    def launch(i):
+        return i, cached(f"launch:{i}", lambda: my_channel.launch_curve(i, published[i]), fresh and i == vid)
+    with ThreadPoolExecutor(6) as pool:
+        curves = dict(pool.map(launch, ids))
+    return {
+        "id": vid,
+        "launch": curves,
+        "recent": cached(f"recent:{vid}", lambda: (my_channel.recent_curve(vid), False), fresh),
+        "traffic": cached(f"vtraffic:{vid}", lambda: (my_channel.video_traffic(vid, published[vid]), False), fresh),
+        "updated": now_iso(),
+    }
+
+
 def job_thread(fn, *args):
     """Long jobs (playlist import, rescore) run like a scout: in the background,
     reporting progress through scout_state."""
@@ -547,6 +596,19 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):
         pass
 
+    def send_asset(self, path):
+        """Serve a CSS/JS file from static/, refusing anything outside it."""
+        f = (STATIC / path.lstrip("/")).resolve()
+        if f.suffix not in ASSET_TYPES or STATIC.resolve() not in f.parents or not f.is_file():
+            return self.send_json({"error": "not found"}, 404)
+        body = f.read_bytes()
+        self.send_response(200)
+        self.send_header("Content-Type", ASSET_TYPES[f.suffix])
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-cache")  # edits show on a normal reload
+        self.end_headers()
+        self.wfile.write(body)
+
     def send_json(self, data, code=200):
         body = json.dumps(data, ensure_ascii=False).encode()
         self.send_response(code)
@@ -585,6 +647,8 @@ class Handler(BaseHTTPRequestHandler):
             except Exception as e:
                 ok, msg = False, f"Sign-in failed: {api_error(e)}"
             print(f"Sign-in callback: {'OK' if ok else 'FAILED'} - {msg}", flush=True)
+            if ok and re.search(r"login|reconnect|sign.?in|token", scout_state.get("error") or "", re.I):
+                scout_state.update(error=None, message="YouTube reconnected")  # the old login failure no longer applies
             return self.send_page(
                 f'<meta http-equiv="refresh" content="{2 if ok else 30};url=/">'
                 f'<body style="font:16px system-ui;padding:40px">{"✅" if ok else "⚠️"} {msg}</body>')
@@ -612,10 +676,22 @@ class Handler(BaseHTTPRequestHandler):
                              " SET value=excluded.value, updated=excluded.updated",
                              (f"retention:{vid}", json.dumps(curve), now_iso()))
             return self.send_json(curve)
+        if url.path == "/api/mychannel/video":
+            q = urllib.parse.parse_qs(url.query)
+            vid = q.get("id", [""])[0]
+            peers = [p for p in q.get("peers", [""])[0].split(",") if re.fullmatch(r"[\w-]{11}", p)][:20]
+            if not re.fullmatch(r"[\w-]{11}", vid):
+                return self.send_json({"error": "bad video id"}, 400)
+            try:
+                return self.send_json(video_deep(vid, peers, fresh="fresh" in q))
+            except Exception as e:
+                return self.send_json({"error": api_error(e)}, 400)
         if url.path == "/api/mychannel":
             with db() as conn:
                 row = conn.execute("SELECT value FROM kv WHERE key='my_channel'").fetchone()
             return self.send_json(json.loads(row[0]) if row else {})
+        if url.path.startswith(("/css/", "/js/")):
+            return self.send_asset(url.path)
         if self.path in ("/", "/index.html"):
             body = INDEX.read_bytes()
             self.send_response(200)

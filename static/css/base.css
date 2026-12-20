@@ -1,0 +1,53 @@
+/* Colours, fonts and basic controls (buttons, inputs). Every other file builds on these variables. */
+
+/* Palette: #006199 deep blue · #8ACFF8 sky · #F4EB6C lemon · #FFD444 gold */
+:root {
+  --bg: #f3f7fa; --surface: #ffffff; --surface-2: #e6f0f6; --border: #d3e2ec;
+  --text: #0f2230; --muted: #5b6f7d; --accent: #006199; --accent-soft: #dceefa; --accent-ink: #006199;
+  --highlight: #ffd444; --highlight-soft: #f4eb6c; --on-highlight: #2b2300;
+  --good: #15803d; --good-soft: #dcfce7; --warn: #a16207; --warn-soft: #fef3c7;
+  --bad: #b91c1c; --bad-soft: #fee2e2; --focus: #006199;
+  --shadow: 0 1px 2px rgba(0,40,70,.06), 0 4px 16px rgba(0,40,70,.05);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0c1720; --surface: #12212c; --surface-2: #1a2c39; --border: #263b4a;
+    --text: #eef5fa; --muted: #93a8b7; --accent: #006199; --accent-soft: #0f3550; --accent-ink: #8acff8;
+    --highlight: #ffd444; --highlight-soft: #f4eb6c; --on-highlight: #2b2300;
+    --good: #4ade80; --good-soft: #14321f; --warn: #facc15; --warn-soft: #362c0c;
+    --bad: #f87171; --bad-soft: #3a1717; --focus: #8acff8;
+    --shadow: 0 1px 2px rgba(0,0,0,.35);
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0c1720; --surface: #12212c; --surface-2: #1a2c39; --border: #263b4a;
+  --text: #eef5fa; --muted: #93a8b7; --accent: #006199; --accent-soft: #0f3550; --accent-ink: #8acff8;
+  --highlight: #ffd444; --highlight-soft: #f4eb6c; --on-highlight: #2b2300;
+  --good: #4ade80; --good-soft: #14321f; --warn: #facc15; --warn-soft: #362c0c;
+  --bad: #f87171; --bad-soft: #3a1717; --focus: #8acff8;
+  --shadow: 0 1px 2px rgba(0,0,0,.35);
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text);
+  font: 14px/1.45 Inter, "IBM Plex Sans Thai", system-ui, sans-serif; }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+
+header { position: sticky; top: 0; z-index: 5; background: color-mix(in srgb, var(--bg) 88%, transparent);
+  backdrop-filter: blur(8px); border-bottom: 1px solid var(--border); }
+.bar { max-width: 1400px; margin: 0 auto; padding: 16px 20px; display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+.brand { font-weight: 700; font-size: 19px; letter-spacing: -.01em; display: flex; align-items: center; gap: 8px; }
+.brand i { width: 10px; height: 10px; border-radius: 50%; background: var(--highlight); display: inline-block; }
+.tabs { display: flex; gap: 4px; background: var(--surface-2); padding: 4px; border-radius: 10px; }
+.tab { border: 0; background: transparent; padding: 8px 12px; border-radius: 8px; color: var(--muted); font-weight: 500; }
+.tab.on { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
+.tab b { font-weight: 600; margin-left: 4px; color: var(--muted); font-size: 12px; }
+.spacer { flex: 1; }
+.ctl { border: 1px solid var(--border); background: var(--surface); border-radius: 8px; padding: 8px 12px; }
+.btn { border: 1px solid var(--border); background: var(--surface); border-radius: 8px; padding: 8px 12px; font-weight: 500; }
+a.btn { display: inline-block; text-decoration: none; }
+.btn:hover { border-color: var(--muted); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+/* the hidden attribute must win over display rules (e.g. #meView/.grid use display: grid) */
+[hidden] { display: none !important; }

@@ -1,0 +1,82 @@
+/* Channel pages: health card, 'Do this next', tables, line charts and the video page. */
+
+/* health */
+.health { background: color-mix(in srgb, var(--sky) 32%, var(--surface)); border-color: transparent; display: flex; flex-direction: column; gap: 16px; }
+.hl-score { font-size: 48px; font-weight: 800; letter-spacing: -.045em; line-height: 1; }
+.hl-score small { font-size: 19px; font-weight: 600; color: var(--muted); margin-left: 4px; letter-spacing: 0; }
+.hl-label { font-weight: 600; margin-top: 8px; }
+.st.good { color: var(--good); } .st.ok { color: var(--warn); } .st.weak { color: var(--bad); }
+.hl-comps { display: grid; gap: 12px; }
+.hl-row { display: grid; grid-template-columns: 118px minmax(0, 1fr) 82px; gap: 12px; align-items: center; font-size: 13px; }
+.hl-name { font-weight: 600; }
+.hl-track { height: 8px; border-radius: 999px; background: color-mix(in srgb, var(--surface) 75%, transparent); overflow: hidden; }
+.hl-track i { display: block; height: 100%; border-radius: 999px; background: var(--deep); }
+.hl-track i.ok { background: var(--gold); } .hl-track i.weak { background: var(--bad); }
+.hl-val { text-align: right; font-weight: 650; font-variant-numeric: tabular-nums; }
+.hl-note { font-size: 12px; color: var(--muted); margin: -8px 0 0 128px; }
+/* dark card: actions and verdicts */
+.dark-box { background: var(--ink-card); color: #fff; border-color: transparent; }
+.dark-box h2 { color: #fff; }
+.todo { list-style: none; margin: 0; padding: 0; display: grid; gap: 16px; }
+.todo li { display: grid; gap: 4px; padding-bottom: 16px; border-bottom: 1px solid rgba(255,255,255,.12); }
+.todo li:last-child { border: 0; padding-bottom: 0; }
+.todo-kind, .v-tag { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .07em; color: var(--sky); }
+.todo b { font-weight: 650; font-size: 15px; line-height: 1.35; }
+.todo small { color: rgba(255,255,255,.7); font-size: 12px; line-height: 1.45; }
+.pill-btn { justify-self: start; display: inline-block; margin-top: 8px; background: var(--sky); color: #06263b; border-radius: 999px;
+  padding: 8px 16px; font-weight: 650; font-size: 12px; text-decoration: none; border: 0; }
+.pill-btn:hover { filter: brightness(1.06); }
+.verdict .v-label { font-size: 24px; font-weight: 800; letter-spacing: -.025em; margin: 4px 0 12px; line-height: 1.15; }
+.verdict .v-fix { font-size: 15px; line-height: 1.5; margin: 0; }
+.verdict ul { margin: 16px 0 0; padding-left: 20px; color: rgba(255,255,255,.75); font-size: 12px; display: grid; gap: 4px; }
+.verdict.win .v-tag { color: var(--lemon); }
+/* tables */
+.vtable .vrow { border-top: 0; padding: 8px 12px; border-radius: 14px; color: inherit; text-decoration: none; }
+.vtable .vrow.head { padding: 0 12px 4px; }
+.vtable .vrow img { border-radius: 10px; }
+a.vrow { display: grid; }
+.vtable .vrow.open { background: var(--accent-soft); }
+.vtable .vrow.clickable:hover { background: var(--surface-2); }
+.vtable .vrow .vsub { display: block; }
+.chip { border-radius: 999px; }
+.vtable.compact .vrow { grid-template-columns: 84px minmax(0, 1fr) 72px 112px 48px 104px; }
+.vtable .vrow .num { white-space: nowrap; }
+.vtable.compact .vrow img { width: 84px; }
+.vtable.compact .vrow > :nth-child(6), .vtable.compact .vrow > :nth-child(7) { display: none; }
+@media (max-width: 900px) { .vtable.compact .vrow { grid-template-columns: 72px minmax(0, 1fr) 52px 84px; } }
+.alert { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 16px; border-radius: 16px;
+  background: color-mix(in srgb, var(--gold) 35%, var(--surface)); font-size: 13px; }
+.alert .pill-btn { margin: 0 0 0 auto; background: var(--frame); color: #fff; }
+.topics { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 16px; }
+.topic { border-radius: 20px; padding: 16px 20px; cursor: pointer; border: 2px solid transparent; text-align: left; }
+.topic.on { border-color: var(--accent-ink); }
+.topic b { display: block; font-size: 15px; margin-bottom: 8px; text-transform: capitalize; }
+.topic span { display: block; font-size: 12px; color: var(--muted); }
+.topic strong { color: var(--text); }
+/* line charts */
+.chart .ln { fill: none; stroke-linejoin: round; stroke-linecap: round; }
+.chart .ln.main { stroke: var(--accent-ink); stroke-width: 2.6; }
+.chart .ln.peer { stroke: var(--muted); stroke-width: 1; opacity: .28; }
+.chart .ln.median-line { stroke: var(--median); stroke-width: 2.2; stroke-dasharray: 6 4; }
+.legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 12px; color: var(--muted); margin-top: 8px; }
+.legend i { display: inline-block; width: 16px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 8px; background: var(--accent-ink); }
+.legend i.med { background: repeating-linear-gradient(90deg, var(--median) 0 5px, transparent 5px 8px); }
+.legend i.peer { background: var(--muted); opacity: .45; height: 1px; }
+/* video page */
+.back { color: var(--muted); text-decoration: none; font-weight: 600; font-size: 13px; justify-self: start; }
+.back:hover { color: var(--text); }
+.vhead { display: grid; grid-template-columns: 240px minmax(0, 1fr) auto; gap: 24px; align-items: center; }
+.vhead img { width: 240px; aspect-ratio: 16/9; object-fit: cover; border-radius: 16px; display: block; background: var(--surface-2); }
+.vhead h2 { margin: 0 0 8px; font-size: 24px; letter-spacing: -.015em; line-height: 1.3; }
+.vmeta { color: var(--muted); font-size: 13px; display: flex; gap: 8px 12px; flex-wrap: wrap; align-items: center; }
+.vmeta a { color: var(--accent-ink); text-decoration: none; font-weight: 600; }
+@media (max-width: 760px) { .vhead { grid-template-columns: minmax(0, 1fr); } .vhead img { width: 100%; } }
+.tsrc { display: grid; grid-template-columns: minmax(0, 150px) minmax(0, 1fr) 96px; gap: 12px; align-items: center; font-size: 13px; padding: 4px 0; }
+.tsrc .btrack { position: relative; overflow: visible; }
+.tsrc .btrack b { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--text); opacity: .55; border-radius: 1px; }
+.tsrc .bval small { opacity: .8; }
+@media (max-width: 700px) {
+  .app { grid-template-columns: 60px minmax(0, 1fr); padding: 8px 8px 8px 0; }
+  .nav a.on::before { left: -6px; }
+  main, .panel, .status-line, .jobrow { padding-left: 16px; padding-right: 16px; } .bar { padding: 16px; }
+}

@@ -194,3 +194,42 @@ def retention(video_id, published=SINCE):
                   dimensions="elapsedVideoTimeRatio", filters=f"video=={video_id}", sort="elapsedVideoTimeRatio")
     return [{"t": r["elapsedVideoTimeRatio"], "watching": r["audienceWatchRatio"],
              "relative": r["relativeRetentionPerformance"]} for r in rows]
+
+
+# ---------- Video deep-dive ----------
+LAUNCH_DAYS = 90   # the launch curve: views per day over a video's first 90 days
+
+
+def _end():
+    return date.today() - timedelta(days=1)
+
+
+def launch_curve(video_id, published):
+    """Views and subscribers per day over the first LAUNCH_DAYS days after publishing.
+    Returns (rows, complete): complete once all LAUNCH_DAYS have passed, so it never changes again."""
+    start = date.fromisoformat(published[:10])
+    stop = min(start + timedelta(days=LAUNCH_DAYS - 1), _end())
+    if stop < start:
+        return [], False
+    rows = report(start.isoformat(), stop.isoformat(), "views,subscribersGained",
+                  dimensions="day", filters=f"video=={video_id}", sort="day")
+    return [[r["day"], r["views"], r["subscribersGained"]] for r in rows], stop - start >= timedelta(days=LAUNCH_DAYS - 1)
+
+
+def recent_curve(video_id, days=90):
+    """Views per day over the last `days` days: is the video still being found?"""
+    end = _end()
+    rows = report((end - timedelta(days=days - 1)).isoformat(), end.isoformat(), "views",
+                  dimensions="day", filters=f"video=={video_id}", sort="day")
+    return [[r["day"], r["views"]] for r in rows]
+
+
+def video_traffic(video_id, published):
+    """Lifetime views by traffic source for one video, plus the search terms that found it."""
+    end, start = _end().isoformat(), published[:10]
+    sources = report(start, end, "views", dimensions="insightTrafficSourceType",
+                     filters=f"video=={video_id}", sort="-views")
+    terms = report(start, end, "views", dimensions="insightTrafficSourceDetail",
+                   filters=f"video=={video_id};insightTrafficSourceType==YT_SEARCH", sort="-views", maxResults=15)
+    return {"sources": [[r["insightTrafficSourceType"], r["views"]] for r in sources],
+            "terms": [[r["insightTrafficSourceDetail"], r["views"]] for r in terms]}

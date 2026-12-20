@@ -1,0 +1,32 @@
+/* Profile button and its menu (top right). */
+
+/* profile button + menu (top right) */
+.profile-btn { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; border: 0; background: var(--surface-2);
+  border-radius: 999px; padding: 4px 12px 4px 4px; font-weight: 600; font-size: 13px; color: var(--text); }
+.app.ideas .profile-btn { margin-left: 0; }
+.profile-btn:hover, .profile-btn[aria-expanded="true"] { background: var(--accent-soft); }
+.profile-btn svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.avatar { width: 32px; height: 32px; border-radius: 50%; background: var(--lemon) center / cover no-repeat; display: grid; place-items: center;
+  font-weight: 700; font-size: 13px; color: #06263b; flex-shrink: 0; position: relative; }
+.avatar.off::after { content: ""; position: absolute; right: -1px; top: -1px; width: 10px; height: 10px; border-radius: 50%;
+  background: var(--bad); border: 2px solid var(--surface); }
+.avatar.big { width: 48px; height: 48px; font-size: 19px; }
+.bar.c1 .pname { display: none; }
+.profile-menu { position: fixed; z-index: 25; width: 300px; background: var(--surface); border: 1px solid var(--border);
+  border-radius: 20px; padding: 8px; box-shadow: 0 18px 40px rgba(0,30,50,.22); font-size: 13px; }
+.pm-head { display: flex; gap: 12px; align-items: center; padding: 12px 12px 12px; }
+.pm-head b { display: block; font-size: 15px; }
+.pm-head small { color: var(--muted); }
+.pm-status { display: flex; align-items: center; gap: 8px; margin: 0 12px 8px; font-size: 12px; color: var(--muted); }
+.pm-status i { width: 8px; height: 8px; border-radius: 50%; background: var(--good); }
+.pm-status.off i { background: var(--bad); }
+.pm-sec { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); padding: 12px 12px 4px;
+  border-top: 1px solid var(--border); margin-top: 4px; }
+.pm-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; padding: 8px 12px; border-radius: 12px;
+  border: 0; background: none; color: var(--text); text-decoration: none; font-weight: 500; text-align: left; cursor: pointer; }
+a.pm-item:hover, button.pm-item:hover, label.pm-item:hover { background: var(--surface-2); }
+.pm-item.danger { color: var(--bad); }
+.pm-item input[type=checkbox] { accent-color: var(--accent); width: 16px; height: 16px; }
+.seg { display: inline-flex; background: var(--surface-2); border-radius: 999px; padding: 2px; }
+.seg button { border: 0; background: none; border-radius: 999px; padding: 4px 12px; font-size: 12px; font-weight: 600; color: var(--muted); }
+.seg button.on { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
