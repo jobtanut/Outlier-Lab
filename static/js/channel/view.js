@@ -1,4 +1,4 @@
-// Draws whichever channel page is open, handles its buttons, and polls refresh jobs (with a toast when done).
+// Draws whichever page is open (all but Ideas), handles its buttons, and polls refresh jobs (with a toast when done).
 
 function renderMeView() {
   const v = $("meView");
@@ -11,8 +11,19 @@ function renderMeView() {
     return;
   }
   const d = diagnose();
-  v.innerHTML = view === "videos" ? videosHTML() : view === "audience" ? audienceHTML() : view === "video" ? videoPageHTML() : dashHTML(d);
+  const pages = {
+    dash: dashHTML, overview: channelOverviewHTML, videos: videosHTML, deep: deepHTML, audience: audienceHTML,
+    video: videoPageHTML, competitors: competitorsHTML, competitor: competitorPageHTML,
+  };
+  v.innerHTML = (sectionOf(view) === "channel" ? channelMenu() : "") + pages[view](d);
   drawCharts(d);
+}
+
+// The menu across the top of every Channel page
+function channelMenu() {
+  const on = view === "video" ? "videos" : view;
+  return `<nav class="tabs subnav" aria-label="Channel">${Object.entries(CHANNEL_TABS).map(([k, label]) =>
+    `<a class="tab ${k === on ? "on" : ""}" href="#channel${k === "overview" ? "" : "/" + k}">${label}</a>`).join("")}</nav>`;
 }
 
 

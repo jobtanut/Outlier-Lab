@@ -1,4 +1,4 @@
-// Overview page (#dash): channel health score, 'Do this next', and the page layout.
+// Dashboard (#dash): the glance. Channel health, 'Do this next', the last 28 days, and what competitors and the scout turned up.
 
 // ---------- channel health: five parts, each 0–100, weighted ----------
 function health() {
@@ -70,23 +70,37 @@ function actionsCard(list) {
 }
 
 
-function dashHTML(d) {
+function dashHTML() {
   // Top row = what matters most: how the channel is doing, and what to do about it
-  const h = health(), latest = [...myChannel.videos].sort(byNewest).slice(0, 6);
+  const h = health(), latest = [...myChannel.videos].sort(byNewest).slice(0, 5);
   return `${meHead()}
   <div class="row r-hero"><div class="hero-left">${healthCard(h)}
       <div class="box-h"><h2>Last ${myChannel.pulse?.days || 28} days</h2>${rb("pulse")}<small>vs the ${myChannel.pulse?.days || 28} days before</small></div>
       ${renderPulse()}</div>
     ${actionsCard(actions(h))}</div>
-  <div class="box"><div class="box-h"><h2>Daily views</h2>${rb("trend")}<small>last ${myChannel.trend?.length || 90} days · ● upload day</small></div>
-    <div class="chart" id="trendChart"></div>
-    <div class="subhead">Net subscribers per day</div><div class="chart" id="subsChart"></div></div>
   <div class="row r-split">
-    <div class="box"><div class="box-h"><h2>Latest uploads</h2>${rb("videos")}${rb("ctr", "CTR")}<span class="spacer"></span>
-      <a class="link" href="#videos">All videos →</a></div>${videoTable(latest, null, true)}</div>
-    <div class="box"><div class="box-h"><h2>CTR × retention</h2><small>click a dot to open the video</small></div>
-      ${d.ok.length >= 4 ? `<div class="chart" id="quadChart"></div>
-        <p class="hint" style="margin-top:8px">${d.ok.length} videos with ${MIN_IMPRESSIONS}+ impressions · lines at ${CTR_GOOD}% CTR and ${RET_GOOD}% retention.</p>`
-        : `<p class="hint">Needs CTR for at least 4 videos. Press ↻ CTR.</p>`}</div>
-  </div>`;
+    <div class="box"><div class="box-h"><h2>Latest uploads</h2><span class="spacer"></span>
+      <a class="link" href="#channel/videos">All videos →</a></div>${videoTable(latest, null, true)}</div>
+    <div class="box"><div class="box-h"><h2>Competitor moves</h2><small>their best uploads, last 30 days</small><span class="spacer"></span>
+      <a class="link" href="#competitors">Competitors →</a></div>${competitorMoves()}</div>
+  </div>
+  <div class="box"><div class="box-h"><h2>Fresh ideas</h2><small>top new outliers for your audience</small><span class="spacer"></span>
+    <a class="link" href="#ideas">Ideas →</a></div>${freshIdeas()}</div>`;
+}
+
+// Competitors' recent videos that beat their own average the most
+function competitorMoves() {
+  const data = competitorsFor();
+  if (!data) return `<p class="hint">Loading competitors…</p>`;
+  if (data.error) return `<p class="hint">Not available: ${esc(data.error)}</p>`;
+  const recent = allCompetitorVideos(data).filter(v => ageDays(v) <= 30 && ageDays(v) >= 3).sort((a, b) => b.score - a.score).slice(0, 5);
+  return recent.length ? compVideoList(recent) : `<p class="hint">No uploads from ${esc(data.group)} competitors in the last 30 days.</p>`;
+}
+
+function freshIdeas() {
+  const fresh = (appState.signals || []).filter(s => s.status === "New").sort((a, b) => forYou(b) - forYou(a)).slice(0, 4);
+  if (!fresh.length) return `<p class="hint">No new ideas. Run the scout on the Ideas page.</p>`;
+  return `<div class="idea-strip">${fresh.map(s => `<a class="idea" href="${esc(s.url)}" target="_blank" rel="noopener">
+      <img loading="lazy" src="https://i.ytimg.com/vi/${s.video_id}/mqdefault.jpg" alt="">
+      <b>${esc(s.title)}</b><small>${esc(s.channel || "")} · <span class="badge ${tier(s.score)}">${s.score.toFixed(0)}×</span></small></a>`).join("")}</div>`;
 }

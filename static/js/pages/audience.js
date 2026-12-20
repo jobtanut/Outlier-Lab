@@ -1,4 +1,4 @@
-// Audience page (#audience): who watches, where they come from, what they search.
+// Channel → Audience (#channel/audience): who watches, where they come from, what they search.
 
 function audienceHTML() {
   const pct = (n, total) => total ? (n / total * 100).toFixed(1) + "%" : "–";

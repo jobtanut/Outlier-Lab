@@ -21,7 +21,7 @@ from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from outlier_lab import discover, my_channel, youtube_auth
+from outlier_lab import competitors, discover, my_channel, youtube_auth
 from outlier_lab import outlier_filter as of
 
 ROOT = Path(__file__).resolve().parent
@@ -478,6 +478,43 @@ def video_deep(vid, peers, fresh=False):
     }
 
 
+def first_week(fresh=False):
+    """{video_id: [views, subscribers gained, complete]} over each long-form video's first 7 days,
+    read from the same cached launch curves the video page uses (first run: one call per video)."""
+    from concurrent.futures import ThreadPoolExecutor
+    with db() as conn:
+        mine = conn.execute("SELECT value FROM kv WHERE key='my_channel'").fetchone()
+    published = {v["id"]: v["published"] for v in json.loads(mine[0]).get("videos", [])} if mine else {}
+
+    def week(i):
+        try:
+            rows = cached(f"launch:{i}", lambda: my_channel.launch_curve(i, published[i]), fresh)
+        except Exception:
+            return i, None
+        days = rows[:7]
+        return i, [sum(r[1] for r in days), sum(r[2] for r in days), len(days) == 7]
+    with ThreadPoolExecutor(6) as pool:
+        return {i: w for i, w in pool.map(week, published) if w}
+
+
+def competitor_data(ids, fresh=False):
+    """Public report for each competitor channel, cached for CACHE_HOURS, fetched in parallel."""
+    from concurrent.futures import ThreadPoolExecutor
+    key = of.load_key()
+    out, errors = [], {}
+
+    def one(cid):
+        try:
+            return cached(f"comp:{cid}", lambda: (competitors.channel_report(cid, key), False), fresh), None
+        except Exception as e:
+            return None, (cid, api_error(e))
+    with ThreadPoolExecutor(6) as pool:
+        for rep, err in pool.map(one, ids):
+            if rep: out.append(rep)
+            else: errors[err[0]] = err[1]
+    return out, errors
+
+
 def job_thread(fn, *args):
     """Long jobs (playlist import, rescore) run like a scout: in the background,
     reporting progress through scout_state."""
@@ -686,6 +723,27 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json(video_deep(vid, peers, fresh="fresh" in q))
             except Exception as e:
                 return self.send_json({"error": api_error(e)}, 400)
+        if url.path == "/api/mychannel/firstweek":
+            try:
+                return self.send_json(first_week(fresh="fresh" in urllib.parse.parse_qs(url.query)))
+            except Exception as e:
+                return self.send_json({"error": api_error(e)}, 400)
+        if url.path == "/api/competitors":
+            # ?group=Direct (a watchlist group) or ?id=UC... (one channel); &fresh skips the cache
+            q = urllib.parse.parse_qs(url.query)
+            with db() as conn:
+                groups = sorted({g for (g,) in conn.execute("SELECT grp FROM channels WHERE active=1")})
+                if "id" in q:
+                    ids = [c for c in q["id"][:1] if re.fullmatch(r"UC[\w-]{22}", c)]
+                    group = None
+                else:
+                    group = q.get("group", ["Direct"])[0]
+                    ids = [c for (c,) in conn.execute("SELECT id FROM channels WHERE grp=? AND active=1", (group,))]
+            try:
+                chans, errors = competitor_data(ids, fresh="fresh" in q)
+            except Exception as e:
+                return self.send_json({"error": api_error(e)}, 400)
+            return self.send_json({"group": group, "groups": groups, "channels": chans, "errors": errors, "updated": now_iso()})
         if url.path == "/api/mychannel":
             with db() as conn:
                 row = conn.execute("SELECT value FROM kv WHERE key='my_channel'").fetchone()
@@ -696,6 +754,7 @@ class Handler(BaseHTTPRequestHandler):
             body = INDEX.read_bytes()
             self.send_response(200)
             self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Cache-Control", "no-cache")
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body)

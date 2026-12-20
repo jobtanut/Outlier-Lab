@@ -5,15 +5,34 @@ addEventListener("focus", checkYouTube);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) checkYouTube(); });
 setInterval(() => { if (youtube && !youtube.connected) checkYouTube(); }, 20000);
 
-// ---------- routing: #dash · #videos · #video/<id> · #audience · #ideas ----------
-const VIEWS = { dash: "Overview", videos: "Videos", audience: "Audience", ideas: "Ideas" };
+// ---------- routing ----------
+// Sidebar sections and the pages inside them:
+//   #dash                          Dashboard
+//   #channel, #channel/<tab>       Channel: overview · videos · deep · audience
+//   #video/<id>                    one of your videos (inside Channel)
+//   #competitors, #competitor/<id> Competitors: all of them, or one channel
+//   #ideas                         Ideas (outlier scout)
+const SECTIONS = { dash: "Dashboard", channel: "Channel", competitors: "Competitors", ideas: "Ideas" };
+const CHANNEL_TABS = { overview: "Overview", videos: "Videos", deep: "Deep analysis", audience: "Audience" };
+const OLD_HASHES = { videos: "channel/videos", audience: "channel/audience" };   // links from before the Channel section
+
+function sectionOf(v) {
+  return v in CHANNEL_TABS || v === "video" ? "channel" : v === "competitor" ? "competitors" : v;
+}
+
 function route() {
-  const h = location.hash.slice(1), m = h.match(/^video\/([\w-]{11})$/);
-  view = m ? "video" : VIEWS[h] ? h : "dash"; openVideoId = m ? m[1] : null;
+  let h = location.hash.slice(1);
+  if (OLD_HASHES[h]) { location.replace("#" + OLD_HASHES[h]); return; }
+  const video = h.match(/^video\/([\w-]{11})$/), comp = h.match(/^competitor\/(UC[\w-]{22})$/), tab = h.match(/^channel(?:\/(\w+))?$/);
+  openVideoId = video ? video[1] : null;
+  openCompetitorId = comp ? comp[1] : null;
+  view = video ? "video" : comp ? "competitor" : tab ? (CHANNEL_TABS[tab[1]] ? tab[1] : "overview") : SECTIONS[h] ? h : "dash";
+
+  const section = sectionOf(view);
   document.querySelector(".app").classList.toggle("ideas", view === "ideas");
-  document.querySelectorAll("[data-view]").forEach(a => a.classList.toggle("on", a.dataset.view === (view === "video" ? "videos" : view)));
-  $("pageTitle").textContent = view === "video" ? "Video" : VIEWS[view];
-  document.title = `${$("pageTitle").textContent} · Outlier Lab`;
+  document.querySelectorAll("[data-section]").forEach(a => a.classList.toggle("on", a.dataset.section === section));
+  $("pageTitle").textContent = SECTIONS[section];
+  document.title = `${CHANNEL_TABS[view] || (view === "video" ? "Video" : SECTIONS[section])} · Outlier Lab`;
   hideTip(); scrollTo(0, 0); render();
   if (view === "video" && myChannel?.videos && deepDive?.id !== openVideoId) loadDeep(openVideoId);
 }

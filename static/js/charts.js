@@ -1,4 +1,4 @@
-// Hand-built SVG charts with hover tooltips: daily views, CTR x retention, launch, recent and retention curves.
+// Hand-built SVG charts with hover tooltips. drawCharts() draws whichever chart boxes the open page has.
 
 // ---------- charts ----------
 const tipEl = () => $("chartTip");
@@ -20,6 +20,31 @@ function drawCharts(d) {
   if ($("retChart")) drawRetention();
   if ($("launchChart")) drawLaunch();
   if ($("recentChart")) drawRecent();
+  if ($("fwChart")) drawFirstWeek();
+  if (document.querySelector("[data-trend]")) drawTrends();
+  if ($("compChart")) drawCompetitorChart();
+}
+
+// Generic bar chart, one bar per item in order: o = {items: [{value, cls, tip, href}], line: [values] (optional),
+// lineName, yFmt, xFmt(i), H}. Bars with cls "hi" are highlighted, "lo" dimmed; click follows href.
+function barChart(el, o) {
+  const W = el.clientWidth, H = o.H || 200, L = 48, R = 12, T = 10, B = 24, n = o.items.length, yf = o.yFmt || fmt;
+  if (!n) { el.innerHTML = `<p class="hint">Nothing to show yet.</p>`; return; }
+  const max = niceMax(Math.max(1, ...o.items.map(b => b.value || 0), ...(o.line || []).filter(v => v != null)));
+  const step = (W - L - R) / n, bw = Math.max(2, Math.min(28, step * 0.7));
+  const x = i => L + step * (i + 0.5), y = v => T + (H - T - B) * (1 - v / max);
+  const line = (o.line || []).map((v, i) => v == null ? "" : `${i && o.line[i - 1] != null ? "L" : "M"}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join("");
+  el.innerHTML = `<svg width="${W}" height="${H}" role="img" aria-label="${esc(o.label || "bar chart")}">${yTicks(max, y, L, W - R, yf)}
+    ${o.items.map((b, i) => `<rect class="mark-col ${b.cls || ""}" data-i="${i}" x="${(x(i) - bw / 2).toFixed(1)}" y="${y(b.value || 0).toFixed(1)}"
+      width="${bw.toFixed(1)}" height="${Math.max(0, y(0) - y(b.value || 0)).toFixed(1)}" rx="2" style="cursor:${b.href ? "pointer" : "default"}"/>`).join("")}
+    ${line ? `<path class="median-line" d="${line}"/>` : ""}
+    ${o.xFmt ? [0, n - 1].map((i, k) => `<text class="axis" x="${x(i)}" y="${H - 6}" text-anchor="${k ? "end" : "start"}">${o.xFmt(i)}</text>`).join("") : ""}</svg>`;
+  el.querySelectorAll("rect[data-i]").forEach(r => {
+    const b = o.items[+r.dataset.i], i = +r.dataset.i;
+    r.onmousemove = e => showTip(`${b.tip || ""}<br>${o.lineName && o.line?.[i] != null ? `${esc(o.lineName)}: <b>${yf(o.line[i])}</b>` : ""}`, e.clientX, e.clientY);
+    r.onmouseleave = hideTip;
+    if (b.href) r.onclick = () => { hideTip(); b.href.startsWith("#") ? location.hash = b.href.slice(1) : open(b.href, "_blank"); };
+  });
 }
 
 // Generic line chart: o = {n, series: [{cls, name, values}], xFmt, yFmt, H}. "main" also gets a soft area.

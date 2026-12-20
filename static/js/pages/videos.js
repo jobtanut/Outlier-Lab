@@ -1,4 +1,4 @@
-// Videos page (#videos): topic cards and the sortable table of every video.
+// Channel → Videos (#channel/videos): topic cards and the sortable table of every video.
 
 let meSort = "newest";
 function videosHTML() {

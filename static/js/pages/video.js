@@ -1,4 +1,4 @@
-// Video page (#video/<id>): compares one video with its neighbours and topic, gives a verdict, loads its data.
+// One video (#video/<id>, inside Channel): compares one video with its neighbours and topic, gives a verdict, loads its data.
 
 // ---------- video page ----------
 // Comparison set: the 5 long-form videos published before and the 5 after (channel momentum at the time),
@@ -89,10 +89,10 @@ function trafficHTML() {
 
 function videoPageHTML() {
   const x = myChannel.videos.find(v => v.id === openVideoId);
-  if (!x) return `<div class="empty"><h2>Video not found</h2>It isn't one of your long-form videos, or Videos needs a refresh.<br><br><a class="btn" href="#videos">All videos</a></div>`;
+  if (!x) return `<div class="empty"><h2>Video not found</h2>It isn't one of your long-form videos, or Videos needs a refresh.<br><br><a class="btn" href="#channel/videos">All videos</a></div>`;
   const { nb, topic } = compSet(x), v = verdict(x, nb, topic);
   const loading = !deepDive || deepDive.id !== openVideoId || deepDive.loading;
-  return `<a class="back" href="#videos">← All videos</a>
+  return `<a class="back" href="#channel/videos">← All videos</a>
   <div class="box vhead"><a href="${x.url}" target="_blank" rel="noopener"><img src="https://i.ytimg.com/vi/${x.id}/mqdefault.jpg" alt=""></a>
     <div><h2>${esc(x.title)}</h2><div class="vmeta"><span>${x.published}</span><span>${dur(x.seconds)}</span>
       ${x.topic ? `<span class="pill strong">${esc(x.topic)}</span>` : ""}
