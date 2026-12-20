@@ -28,8 +28,9 @@ ROOT = Path(__file__).resolve().parent
 # Env overrides exist for testing (e.g. a 90-day run into a throwaway db)
 DB_PATH = Path(os.environ.get("SCOUT_DB", ROOT / "data" / "scout.db"))
 STATIC = ROOT / "static"
-INDEX = STATIC / "index.html"   # "/": forwards old one-page links (/#ideas …) to their page
-# One HTML file per sidebar section. Pages pull shared markup from static/html/ with
+HTML = STATIC / "html"           # the pages; shared parts in html/elements/
+INDEX = HTML / "index.html"   # "/": forwards old one-page links (/#ideas …) to their page
+# One HTML file per sidebar section (static/html/). Pages pull shared markup from static/html/elements/ with
 # <!--#include name--> (sidebar, header pieces, overlays, shared scripts), filled in as they're served.
 PAGES = {"/dashboard": "dashboard", "/channel": "channel", "/competitors": "competitors",
          "/ideas": "ideas", "/packaging": "packaging"}
@@ -37,8 +38,8 @@ INCLUDE = re.compile(r"<!--#include ([\w-]+)-->")
 
 
 def page_html(name):
-    text = (STATIC / f"{name}.html").read_text(encoding="utf-8")
-    return INCLUDE.sub(lambda m: (STATIC / "html" / f"{m.group(1)}.html").read_text(encoding="utf-8").rstrip("\n"), text)
+    text = (HTML / f"{name}.html").read_text(encoding="utf-8")
+    return INCLUDE.sub(lambda m: (HTML / "elements" / f"{m.group(1)}.html").read_text(encoding="utf-8").rstrip("\n"), text)
 # Page assets the browser may fetch: /css/*.css and /js/**/*.js under static/
 ASSET_TYPES = {".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8"}
 PORT = int(os.environ.get("SCOUT_PORT", 8765))

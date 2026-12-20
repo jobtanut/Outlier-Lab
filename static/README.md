@@ -6,22 +6,22 @@ No build step. Each sidebar section is its own HTML page that loads only the CSS
 
 | Page | URL | HTML | Its scripts |
 | :--- | :--- | :--- | :--- |
-| Dashboard | `/dashboard` | `dashboard.html` | `js/pages/dashboard.js` (health score, "Do this next", competitor moves, fresh ideas) |
-| Channel | `/channel` (Overview) | `channel.html` | `js/pages/channel-overview.js` |
+| Dashboard | `/dashboard` | `html/dashboard.html` | `js/pages/dashboard.js` (health score, "Do this next", competitor moves, fresh ideas) |
+| Channel | `/channel` (Overview) | `html/channel.html` | `js/pages/channel-overview.js` |
 | | `/channel#videos` | | `js/pages/videos.js` |
 | | `/channel#deep` | | `js/pages/deep.js` (first 7 days, trends, topics, packaging, timing) |
 | | `/channel#audience` | | `js/pages/audience.js` |
 | | `/channel#video/<id>` | | `js/pages/video.js` |
-| Competitors | `/competitors` | `competitors.html` | `js/competitors/list.js` |
+| Competitors | `/competitors` | `html/competitors.html` | `js/competitors/list.js` |
 | | `/competitors#<channel id>` | | `js/competitors/channel.js` |
-| Ideas | `/ideas` (`#sources` opens the Sources drawer) | `ideas.html` | `js/ideas/*.js` (the outlier scout) |
-| Packaging | `/packaging` | `packaging.html` | `js/pages/packaging.js` + `css/packaging.css` (up to 3 thumbnail/title variants in a mock YouTube feed of your Promoted outliers: home, search, up next, mobile; nothing saved) |
+| Ideas | `/ideas` (`#sources` opens the Sources drawer) | `html/ideas.html` | `js/ideas/*.js` (the outlier scout) |
+| Packaging | `/packaging` | `html/packaging.html` | `js/pages/packaging.js` + `css/packaging.css` (up to 3 thumbnail/title variants in a mock YouTube feed of your Promoted outliers: home, search, up next, mobile; nothing saved) |
 
-`index.html` (`/`) only forwards: old one-page links like `/#channel/videos` or `/#ideas` land on the page they now live on, and anything else goes to the Dashboard.
+`html/index.html` (`/`) only forwards: old one-page links like `/#channel/videos` or `/#ideas` land on the page they now live on, and anything else goes to the Dashboard.
 
-### Shared markup: `html/`
+### Shared markup: `html/elements/`
 
-Pages pull the parts they all share with `<!--#include name-->`; the server fills these in when it serves the page (`page_html()` in `server.py`). Edit the sidebar once, in `html/sidebar.html`.
+Pages pull the parts they all share with `<!--#include name-->`; the server fills these in when it serves the page (`page_html()` in `server.py`). Edit the sidebar once, in `html/elements/sidebar.html`.
 
 - `head.html`: meta tags, fonts, `base.css` and `components.css`. A page's own CSS goes right after it, then `styles.html` (shell, pages, sections, profile, polish).
 - `sidebar.html`, `profile-button.html`, `jobrow.html` (the progress bar with Stop), `overlays.html` (chart tooltip, profile menu, toast).
