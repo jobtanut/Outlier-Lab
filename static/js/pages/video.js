@@ -14,19 +14,21 @@ function cumulative(v) {
   const rows = deepDive?.launch?.[v.id]; if (!rows) return null;
   const p0 = new Date(v.published.slice(0, 10) + "T00:00:00"), n = Math.min(90, ageDays(v));
   const arr = new Array(Math.max(0, n)).fill(0);
-  for (const [day, views] of rows) { const i = Math.round((new Date(day + "T00:00:00") - p0) / 864e5); if (i >= 0 && i < n) arr[i] += views; }
+  // rows: [day, views, subs, engaged views]; engaged where the row has it
+  for (const r of rows) { const i = Math.round((new Date(r[0] + "T00:00:00") - p0) / 864e5); if (i >= 0 && i < n) arr[i] += r[3] ?? r[1]; }
   let s = 0; return arr.map(a => s += a);
 }
 const dayN = (v, n) => { if (ageDays(v) < n) return null; const c = cumulative(v); return c && c.length >= n ? c[n - 1] : null; };
 const METRICS = [
-  { k: "ctr", label: "Thumbnail CTR", f: x => x.ctr != null && (x.impressions || 0) >= MIN_IMPRESSIONS ? x.ctr : null, show: n => n.toFixed(1) + "%" },
-  { k: "ret", label: "Retention", f: x => x.avd_pct, show: n => Math.round(n) + "%" },
-  { k: "score", label: "Outlier score", f: x => x.baseline ? x.score : null, show: n => n.toFixed(2) + "×" },
-  { k: "conv", label: "Subs per 1K views", f: subsPer1k, show: n => n.toFixed(1) },
-  { k: "d7", label: "Views, first 7 days", f: x => dayN(x, 7), show: fmt },
-  { k: "d28", label: "Views, first 28 days", f: x => dayN(x, 28), show: fmt },
+  // The chain: reach → click → hold → convert. All views are engaged views.
   { k: "impr", label: "Impressions", f: x => x.impressions, show: fmt },
-  { k: "views", label: "Views, lifetime", f: x => x.views, show: fmt },
+  { k: "ctr", label: "Thumbnail CTR", f: ctrOk, show: n => n.toFixed(1) + "%" },
+  { k: "hold", label: "Still watching at 30 s", f: hold30, show: n => Math.round(n) + "%" },
+  { k: "ret", label: "Retention", f: x => x.avd_pct, show: n => Math.round(n) + "%" },
+  { k: "wpm", label: "Watch min per 1K impressions", f: watchPer1k, show: n => Math.round(n) },
+  { k: "conv", label: "Subs per 1K engaged views", f: subsPer1k, show: n => n.toFixed(1) },
+  { k: "d7", label: "Engaged views, first 7 days", f: x => dayN(x, 7), show: fmt },
+  { k: "score", label: "Outlier score", f: x => x.baseline ? x.score : null, show: n => n.toFixed(2) + "×" },
 ];
 const MET = Object.fromEntries(METRICS.map(m => [m.k, m]));
 
@@ -51,6 +53,10 @@ function verdict(x, nb, topic) {
     issues.push({ sev: 1 - ret, label: "Hook problem", why: line("ret"),
       fix: `Viewers click, then leave early. Get to the promise inside the first 15 seconds and cut what sits before the drop in the next script.${drop}` });
   }
+  const h = hold30(x);
+  if (h != null && h < 50 && !(ret != null && ret < 0.85)) issues.push({ sev: (50 - h) / 100, label: "Intro problem",
+    why: `${Math.round(h)}% still watching at 30 seconds. YouTube counts 50%+ as an above-typical intro`,
+    fix: "The first 30 seconds don't confirm what the title promised. Rewrite the first two sentences of the next script to restate the promise." });
   if (conv != null && conv < 0.7) issues.push({ sev: (1 - conv) * 0.7, label: "Conversion problem", why: line("conv"),
     fix: "Views aren't turning into subscribers. Give one specific reason to subscribe mid-video, tied to the next video on the channel." });
   if (impr != null && impr < 0.6 && (ctr == null || ctr >= 0.85)) issues.push({ sev: (1 - impr) * 0.8, label: "Reach problem", why: line("impr"),
@@ -60,12 +66,12 @@ function verdict(x, nb, topic) {
   const strengths = ["ctr", "ret", "conv", "d7"].filter(k => (ratio(k) ?? 0) >= 1.15).map(k => line(k));
   if (!issues.length) {
     if ((x.score || 0) >= 2) return { cls: "win", tag: "Verdict", label: "Winner",
-      fix: `It did ${x.score.toFixed(1)}× your average at the time. Make the next video on the same topic with a new angle, and point end screens here.`, reasons: strengths };
-    // Fine against its neighbours, but below the absolute bars: the problem is channel-wide, not this video
-    const lowRet = x.avd_pct != null && x.avd_pct < RET_GOOD, lowCtr = MET.ctr.f(x) != null && x.ctr < CTR_GOOD;
-    if (lowRet || lowCtr) return { cls: "ok", tag: "Verdict", label: "In line, but the channel's " + (lowRet ? "hook" : "packaging") + " is weak",
-      fix: lowRet ? `No worse than the videos around it, but ${Math.round(x.avd_pct)}% retention is under the ${RET_GOOD}% bar. Fix openings in the next scripts: get to the promise inside 15 seconds.`
-        : `No worse than the videos around it, but ${x.ctr.toFixed(1)}% CTR is under the ${CTR_GOOD}% bar. Push thumbnails harder across the board.`, reasons: strengths };
+      fix: `It did ${x.score.toFixed(1)}× your median at the time (engaged views). Make the next video on the same topic with a new angle, and point end screens here.`, reasons: strengths };
+    // Fine against its neighbours, but under your own long-run medians: the dip is a period, not this video
+    const r = lowRet(x), c = lowCtr(x);
+    if (r || c) return { cls: "ok", tag: "Verdict", label: "In line, but below your usual " + (r ? "retention" : "CTR"),
+      fix: r ? `No worse than the videos around it, but ${Math.round(x.avd_pct)}% retention is under the ${Math.round(x.retBar)}% your videos of similar length hold. Tighten openings in the next scripts.`
+        : `No worse than the videos around it, but ${x.ctr.toFixed(1)}% CTR is under your ${myChannel.ctrBar.toFixed(1)}% median. Push thumbnails harder across the board.`, reasons: strengths };
     return { cls: "ok", tag: "Verdict", label: "Healthy", fix: "Nothing stands out against the videos around it. Leave it and spend the effort on the next upload.", reasons: strengths };
   }
   return { cls: "bad", tag: "Main problem", label: issues[0].label, fix: issues[0].fix,
@@ -88,6 +94,7 @@ function trafficHTML() {
 }
 
 function videoPageHTML() {
+  holdReady();   // 30-second hold for this video and its neighbours
   const x = myChannel.videos.find(v => v.id === openVideoId);
   if (!x) return `<div class="empty"><h2>Video not found</h2>It isn't one of your long-form videos, or Videos needs a refresh.<br><br><a class="btn" href="#channel/videos">All videos</a></div>`;
   const { nb, topic } = compSet(x), v = verdict(x, nb, topic);
@@ -106,7 +113,7 @@ function videoPageHTML() {
     <div class="kpis four">${METRICS.map(m => compareTile(m, x, nb, topic)).join("")}</div>
   </div>
   <div class="row r-two">
-    <div class="box"><div class="box-h"><h2>Launch</h2><small>cumulative views, first ${Math.min(90, ageDays(x))} days</small></div>
+    <div class="box"><div class="box-h"><h2>Launch</h2><small>cumulative engaged views, first ${Math.min(90, ageDays(x))} days</small></div>
       <div class="chart" id="launchChart"></div>
       <div class="legend"><span><i></i>This video</span><span><i class="med"></i>Median of the 10 around it</span><span><i class="peer"></i>Each of them</span></div></div>
     <div class="box"><div class="box-h"><h2>Still being found?</h2><small>daily views, last 90 days</small></div>

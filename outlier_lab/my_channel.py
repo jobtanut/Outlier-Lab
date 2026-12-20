@@ -8,6 +8,7 @@ videos that send you traffic) use the API key and cost ~10 units; Analytics has 
 """
 import csv
 import io
+import statistics
 import urllib.error
 from datetime import date, datetime, timedelta, timezone
 
@@ -29,7 +30,7 @@ def report(start, end, metrics, **params):
 
 
 def per_video_stats(end):
-    rows = report(SINCE, end, "views,estimatedMinutesWatched,averageViewDuration,averageViewPercentage,subscribersGained",
+    rows = report(SINCE, end, "views,engagedViews,estimatedMinutesWatched,averageViewDuration,averageViewPercentage,subscribersGained",
                   dimensions="video", sort="-views", maxResults=200)
     return {r["video"]: r for r in rows}
 
@@ -68,20 +69,43 @@ def reach_stats():
     return per_video, (days[0] if days else None), (days[-1] if days else None), daily
 
 
+# Plain "views" changed meaning on 24 Aug 2026: a view now counts from the first frame, autoplay
+# included, which roughly doubled this channel's count. Engaged views (people who stayed past the
+# first seconds) are what AVD and retention are measured on, so everything here uses them.
+ev = lambda v: v.get("engaged_views") or v["views"]
+
+
+def score_own(longform):
+    """Score = engaged views ÷ the MEDIAN engaged views of your earlier videos (the scout's window
+    rules). Median, not mean, because one 300K+ hit drags a channel average far up."""
+    when = lambda w: datetime.fromisoformat(w["published_at"])
+    for v in longform:
+        earlier = sorted((w for w in longform if w["published_at"] < v["published_at"] and w["age_days"] >= of.MIN_AGE_DAYS),
+                         key=when, reverse=True)
+        in_window = [w for w in earlier if (when(v) - when(w)).days <= of.WINDOW_DAYS][:of.BASELINE_SIZE]
+        pool = in_window if len(in_window) >= of.MIN_BASELINE else earlier[:of.BASELINE_SIZE]
+        # No engaged views yet (Analytics lags a day or two): leave it unscored rather than
+        # judge plain views, which run about 2x high since the change
+        v["baseline"] = statistics.median(ev(w) for w in pool) if pool and v.get("engaged_views") else 0
+        v["baseline_n"] = len(pool)
+        v["score"] = v["engaged_views"] / v["baseline"] if v["baseline"] else 0
+
+
 def my_videos(channel_id, key, end):
-    """Every upload, long-form scored against your own same-period average."""
+    """Every upload; long-form ones joined with Analytics and scored with score_own()."""
     _, _, vids = of.channel_videos(channel_id, key, need_before="1970-01-01T00:00:00+00:00")
     longform = [v for v in vids if v["seconds"] > of.SHORTS_MAX_SECONDS]
-    of.score_videos(longform, longform)
     stats = per_video_stats(end)
     for v in longform:
         a = stats.get(v["id"], {})
         v.update(
+            engaged_views=a.get("engagedViews"),
             avd=a.get("averageViewDuration"),
             avd_pct=a.get("averageViewPercentage"),
             subs_gained=a.get("subscribersGained"),
             watch_minutes=a.get("estimatedMinutesWatched"),
         )
+    score_own(longform)
     return longform, len(vids) - len(longform)
 
 
@@ -111,7 +135,7 @@ def suggested_from(start, end, key):
 SECTIONS = ("pulse", "trend", "videos", "ctr", "search_terms", "traffic", "suggested_from", "audience")
 PULSE_DAYS = 28    # Pulse compares the last 28 days with the 28 before
 TREND_DAYS = 90
-PULSE_METRICS = "views,estimatedMinutesWatched,averageViewDuration,subscribersGained,subscribersLost"
+PULSE_METRICS = "views,engagedViews,estimatedMinutesWatched,averageViewDuration,subscribersGained,subscribersLost"
 
 
 def build(key, progress=lambda msg, frac=None: None, sections=SECTIONS, previous=None):
@@ -155,7 +179,7 @@ def build(key, progress=lambda msg, frac=None: None, sections=SECTIONS, previous
 
     def trend():
         start = (end_d - timedelta(days=TREND_DAYS - 1)).isoformat()
-        out["trend"] = report(start, end, "views,subscribersGained,subscribersLost", dimensions="day", sort="day")
+        out["trend"] = report(start, end, "views,engagedViews,subscribersGained,subscribersLost", dimensions="day", sort="day")
 
     fetchers = {
         "pulse": pulse,
@@ -205,15 +229,15 @@ def _end():
 
 
 def launch_curve(video_id, published):
-    """Views and subscribers per day over the first LAUNCH_DAYS days after publishing.
+    """[day, views, subscribers gained, engaged views] per day over the first LAUNCH_DAYS days after publishing.
     Returns (rows, complete): complete once all LAUNCH_DAYS have passed, so it never changes again."""
     start = date.fromisoformat(published[:10])
     stop = min(start + timedelta(days=LAUNCH_DAYS - 1), _end())
     if stop < start:
         return [], False
-    rows = report(start.isoformat(), stop.isoformat(), "views,subscribersGained",
+    rows = report(start.isoformat(), stop.isoformat(), "views,subscribersGained,engagedViews",
                   dimensions="day", filters=f"video=={video_id}", sort="day")
-    return [[r["day"], r["views"], r["subscribersGained"]] for r in rows], stop - start >= timedelta(days=LAUNCH_DAYS - 1)
+    return [[r["day"], r["views"], r["subscribersGained"], r["engagedViews"]] for r in rows], stop - start >= timedelta(days=LAUNCH_DAYS - 1)
 
 
 def recent_curve(video_id, days=90):
@@ -233,3 +257,18 @@ def video_traffic(video_id, published):
                    filters=f"video=={video_id};insightTrafficSourceType==YT_SEARCH", sort="-views", maxResults=15)
     return {"sources": [[r["insightTrafficSourceType"], r["views"]] for r in sources],
             "terms": [[r["insightTrafficSourceDetail"], r["views"]] for r in terms]}
+
+
+def hold_at(points, seconds, at=30):
+    """Share of viewers still watching `at` seconds in, read off a retention curve (0-1)."""
+    if not points or not seconds:
+        return None
+    t = min(1.0, at / seconds)
+    before = [p for p in points if p["t"] <= t]
+    after = [p for p in points if p["t"] >= t]
+    if not before or not after:
+        return None
+    a, b = before[-1], after[0]
+    if b["t"] == a["t"]:
+        return a["watching"]
+    return a["watching"] + (b["watching"] - a["watching"]) * (t - a["t"]) / (b["t"] - a["t"])

@@ -40,9 +40,21 @@ Competitors are one group of the Ideas watchlist (Direct by default; switch it o
 | `view`, `openVideoId` | Which page is open, and which video on the video page |
 | `deepDive` | The open video's launch curves, traffic and recent views |
 | `retention` | The open video's retention curve |
-| `firstWeek` | First-7-days views and subs for every video |
+| `firstWeek` | First 7 days for every video: `[engaged views, subs, complete, plain views]` |
+| `HOLD` | % still watching at 30 seconds, per video (`hold30(x)`) |
 | `competitors`, `openCompetitorId` | Competitor data, and which competitor page is open |
 | `youtube` | YouTube connection status (who is signed in) |
+
+## The stats
+
+Everything counts **engaged views** (`ev(x)` in `channel/data.js`). Plain views changed meaning on 24 Aug 2026 (autoplay counts) and run about 2x high on this channel.
+
+- **Score**: engaged views ÷ the median engaged views of your earlier videos (`score_own` in `outlier_lab/my_channel.py`). Videos without engaged views yet are left unscored.
+- **CTR bar**: your own median CTR (`myChannel.ctrBar`). Per-video CTR only covers the days the reach report has files for (`ctrSince()`).
+- **Retention bar**: the median retention of your 15 videos closest in length (`x.retBar`, `x.retRel`).
+- **Watch minutes per 1,000 impressions**: CTR × AVD minutes × 10 (`watchPer1k`).
+- **The chain** (`chainHTML` in `channel/widgets.js`): impressions → CTR → AVD → net subs per 1K engaged views, last 28 days against the 28 before, with the link that fell furthest marked.
+- Scout and competitor scores on videos published after 24 Aug 2026 carry a ≈ until 20 Feb 2027, because their baselines mix both view counts.
 
 ## CSS
 

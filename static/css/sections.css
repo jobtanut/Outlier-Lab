@@ -68,7 +68,7 @@
 
 /* deep analysis: pattern tables */
 .ptable { display: grid; }
-.prow2 { display: grid; grid-template-columns: minmax(120px, 1.4fr) 48px minmax(120px, 1.6fr) 80px 56px 72px 64px; gap: 12px; align-items: center;
+.prow2 { display: grid; grid-template-columns: minmax(140px, 1.4fr) 48px minmax(140px, 1.4fr) repeat(6, minmax(56px, .5fr)); gap: 12px; align-items: center;
   padding: 8px 0; border-top: 1px solid var(--border); font-size: 13px; }
 .prow2.head { border-top: 0; color: var(--muted); font-size: 12px; font-weight: 600; }
 .prow2.few { opacity: .5; }
@@ -79,8 +79,29 @@
 .lift i { display: block; height: 8px; border-radius: 999px; background: var(--muted); opacity: .6; flex: none; max-width: 100%; }
 .lift i.up { background: var(--good); opacity: 1; } .lift i.down { background: var(--bad); opacity: 1; }
 .lift b { font-size: 12px; font-variant-numeric: tabular-nums; }
-.r-two .prow2 { grid-template-columns: minmax(100px, 1.4fr) 40px minmax(100px, 1.4fr) 64px 48px; }
-.r-two .prow2 > :nth-child(n+6) { display: none; }
 .qkey { display: grid; gap: 16px; } .qkey small { display: block; color: var(--muted); margin-top: 4px; }
 .qkey b { margin-left: 4px; }
 .chart .clip-label { font-size: 12px; paint-order: stroke; stroke: var(--surface); stroke-width: 4px; stroke-linejoin: round; }
+
+/* the 28-day chain table */
+.chain { display: grid; }
+.chrow { display: grid; grid-template-columns: minmax(180px, 1.6fr) repeat(3, minmax(80px, .7fr)) minmax(160px, 1.4fr); gap: 12px; align-items: center;
+  padding: 8px; border-top: 1px solid var(--border); font-size: 13px; border-radius: 8px; }
+.chrow.head { border-top: 0; color: var(--muted); font-size: 12px; font-weight: 600; }
+.chrow.result { color: var(--muted); }
+.chrow.worst { background: color-mix(in srgb, var(--bad) 12%, var(--surface)); color: var(--text); }
+.chrow .num { text-align: right; font-variant-numeric: tabular-nums; }
+.chrow .up { color: var(--good); font-weight: 600; } .chrow .down { color: var(--bad); font-weight: 600; }
+.chrow .why { color: var(--bad); font-weight: 600; font-size: 12px; }
+
+/* deep analysis: recent uploads, link by link */
+.ltable { display: grid; overflow-x: auto; }
+.lrow { display: grid; grid-template-columns: minmax(200px, 2fr) repeat(5, minmax(64px, .5fr)) minmax(240px, 2.4fr); gap: 12px; align-items: center;
+  padding: 8px; border-top: 1px solid var(--border); font-size: 13px; color: inherit; text-decoration: none; border-radius: 8px; }
+.lrow.head { border-top: 0; color: var(--muted); font-size: 12px; font-weight: 600; }
+a.lrow:hover { background: var(--surface-2); }
+.lrow .vt { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-weight: 500; }
+.lrow .num { text-align: right; font-variant-numeric: tabular-nums; padding: 2px 4px; border-radius: 6px; }
+.lrow .num.worst { background: color-mix(in srgb, var(--bad) 18%, var(--surface)); color: var(--bad); font-weight: 700; }
+.lrow .num.good { color: var(--good); font-weight: 600; }
+.lrow .fix { color: var(--muted); font-size: 12px; } .lrow .fix b { color: var(--text); }

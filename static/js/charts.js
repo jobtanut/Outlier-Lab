@@ -179,24 +179,25 @@ function drawTrend() {
 
 function drawQuadrant(d) {
   const el = $("quadChart"), W = el.clientWidth, H = 300, L = 44, R = 14, T = 12, B = 30;
-  const xMax = Math.min(100, niceMax(Math.max(...d.ok.map(v => v.avd_pct)) * 1.05)), yMax = niceMax(Math.max(...d.ok.map(v => v.ctr)) * 1.05);
+  // x = retention against videos of similar length (1.0 = same), y = CTR; lines at 1.0 and your median CTR
+  const xMax = Math.max(2, Math.ceil(Math.max(...d.ok.map(v => v.retRel)) * 4) / 4), yMax = niceMax(Math.max(...d.ok.map(v => v.ctr)) * 1.05);
   const x = v => L + (W - L - R) * v / xMax, y = v => T + (H - T - B) * (1 - v / yMax);
   const corner = (cx, cy, anchor, text) => `<text class="qlabel" x="${cx}" y="${cy}" text-anchor="${anchor}">${text}</text>`;
-  const dots = d.ok.map((v, i) => `<circle class="qdot" data-i="${i}" cx="${x(v.avd_pct)}" cy="${y(v.ctr)}" r="5"/>`).join("");
+  const dots = d.ok.map((v, i) => `<circle class="qdot" data-i="${i}" cx="${x(v.retRel)}" cy="${y(v.ctr)}" r="5"/>`).join("");
   el.innerHTML = `<svg width="${W}" height="${H}" role="img" aria-label="CTR against retention for each video">
     ${yTicks(yMax, y, L, W - R, n => n.toFixed(n < 10 && n % 1 ? 1 : 0) + "%")}
-    ${[0, xMax / 2, xMax].map(t => `<text class="axis" x="${x(t)}" y="${H - 14}" text-anchor="middle">${t}%</text>`).join("")}
-    <text class="axis" x="${W - R}" y="${H - 2}" text-anchor="end">retention (% of video watched) →</text>
+    ${[0, 1, xMax].map(t => `<text class="axis" x="${x(t)}" y="${H - 14}" text-anchor="middle">${t}×</text>`).join("")}
+    <text class="axis" x="${W - R}" y="${H - 2}" text-anchor="end">retention vs your videos of similar length →</text>
     <text class="axis" x="${L}" y="${T - 2}">CTR ↑</text>
-    <line class="median" x1="${x(d.medRet)}" x2="${x(d.medRet)}" y1="${T}" y2="${H - B}"/>
-    <line class="median" x1="${L}" x2="${W - R}" y1="${y(d.medCtr)}" y2="${y(d.medCtr)}"/>
+    <line class="median" x1="${x(1)}" x2="${x(1)}" y1="${T}" y2="${H - B}"/>
+    <line class="median" x1="${L}" x2="${W - R}" y1="${y(d.ctrBar)}" y2="${y(d.ctrBar)}"/>
     ${corner(W - R - 4, T + 14, "end", "Winners")}${corner(W - R - 4, H - B - 6, "end", "Re-package")}
     ${corner(L + 6, T + 14, "start", "Fix the hook")}${corner(L + 6, H - B - 6, "start", "Low priority")}
     ${dots}</svg>`;
   el.querySelectorAll(".qdot").forEach(c => {
     const v = d.ok[+c.dataset.i];
-    c.onmousemove = e => showTip(`<b>${esc(v.title)}</b><br>CTR ${v.ctr.toFixed(1)}% · retention ${Math.round(v.avd_pct)}%<br>`
-      + `${fmt(v.views)} views · ${fmt(v.impressions)} impressions<br><i>${DIAG[v.diag].label}</i>: ${DIAG[v.diag].tip}<br><small>Click to open this video</small>`, e.clientX, e.clientY);
+    c.onmousemove = e => showTip(`<b>${esc(v.title)}</b><br>CTR ${v.ctr.toFixed(1)}% (median ${d.ctrBar.toFixed(1)}%) · retention ${Math.round(v.avd_pct)}% (similar length: ${Math.round(v.retBar)}%)<br>`
+      + `${fmt(ev(v))} engaged views · ${fmt(v.impressions)} impressions<br><i>${DIAG[v.diag].label}</i>: ${DIAG[v.diag].tip}<br><small>Click to open this video</small>`, e.clientX, e.clientY);
     c.onmouseleave = hideTip;
     c.onclick = () => { hideTip(); location.hash = "video/" + v.id; };
   });

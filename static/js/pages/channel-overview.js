@@ -11,7 +11,7 @@ function channelOverviewHTML(d) {
   <div class="row r-split">
     <div class="box"><div class="box-h"><h2>CTR × retention</h2><small>click a dot to open the video</small></div>
       ${d.ok.length >= 4 ? `<div class="chart" id="quadChart"></div>
-        <p class="hint" style="margin-top:8px">${d.ok.length} videos with ${MIN_IMPRESSIONS}+ impressions · lines at ${CTR_GOOD}% CTR and ${RET_GOOD}% retention.</p>`
+        <p class="hint" style="margin-top:8px">${d.ok.length} videos with ${MIN_IMPRESSIONS}+ impressions · lines at your median CTR (${d.ctrBar.toFixed(1)}%, ${ctrSince()}) and at the retention of your videos of similar length.</p>`
         : `<p class="hint">Needs CTR for at least 4 videos. Press ↻ CTR.</p>`}</div>
     <div class="box"><div class="box-h"><h2>What the quadrants mean</h2></div>${quadrantKey(d)}</div>
   </div>

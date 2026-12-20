@@ -2,7 +2,7 @@
 
 let meSort = "newest";
 function videosHTML() {
-  const sorters = { score: x => x.score, views: x => x.views, ctr: x => x.ctr ?? -1, avd: x => x.avd_pct ?? -1,
+  const sorters = { score: x => x.score, views: x => ev(x), ctr: x => x.ctr ?? -1, avd: x => x.avd_pct ?? -1,
     conv: x => subsPer1k(x) ?? -1, subs: x => x.subs_gained ?? -1, newest: x => +new Date(x.published_at || x.published) };
   const groups = {};
   for (const x of myChannel.videos) (groups[x.topic || "other"] ||= []).push(x);
@@ -21,7 +21,7 @@ function videosHTML() {
   <div class="box"><div class="box-h"><h2>${vidTopic ? esc(vidTopic) + " · " : ""}${vids.length} long-form videos</h2>${rb("videos")}${rb("ctr", "CTR")}
       ${vidTopic ? `<button class="link" data-topic="${esc(vidTopic)}">Show all</button>` : ""}<span class="spacer"></span>
       <select class="ctl" data-me-sort style="font-size:12px;padding:4px 12px">
-        ${[["newest", "Newest"], ["score", "Outlier score"], ["views", "Views"], ["ctr", "CTR"], ["avd", "Retention %"], ["conv", "Subs per 1K views"], ["subs", "Subs gained"]]
+        ${[["newest", "Newest"], ["score", "Outlier score"], ["views", "Engaged views"], ["ctr", "CTR"], ["avd", "Retention %"], ["conv", "Subs per 1K engaged views"], ["subs", "Subs gained"]]
           .map(([val, lab]) => `<option value="${val}" ${val === meSort ? "selected" : ""}>${lab}</option>`).join("")}
       </select></div>
     ${videoTable(vids)}

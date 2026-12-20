@@ -55,7 +55,8 @@ function channelSummary(videos, subscribers) {
 // ---------- a compact list of videos (thumbnail, title, channel, views, score) ----------
 function scoreBadge(v) {
   if (ageDays(v) < MIN_SCORE_AGE) return `<span class="badge" title="Under ${MIN_SCORE_AGE} days old: too early to judge">new</span>`;
-  return `<span class="badge ${tier(v.score) || (v.score >= 2 ? "lift" : "")}" title="${fmt(v.views)} views ÷ ${fmt(v.baseline)} channel avg at the time">${v.score.toFixed(1)}×</span>`;
+  const mixed = mixedBaseline(v) ? " · ⚠ after YouTube's 24 Aug view-count change, so this likely runs high" : "";
+  return `<span class="badge ${tier(v.score) || (v.score >= 2 ? "lift" : "")}" title="${fmt(v.views)} views ÷ ${fmt(v.baseline)} channel avg at the time${mixed}">${mixed ? "≈" : ""}${v.score.toFixed(1)}×</span>`;
 }
 
 function compVideoList(videos, showChannel = true) {

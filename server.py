@@ -466,7 +466,10 @@ def video_deep(vid, peers, fresh=False):
     ids = [vid] + [p for p in peers if p in published and p != vid]
 
     def launch(i):
-        return i, cached(f"launch:{i}", lambda: my_channel.launch_curve(i, published[i]), fresh and i == vid)
+        rows = cached(f"launch:{i}", lambda: my_channel.launch_curve(i, published[i]), fresh and i == vid)
+        if rows and len(rows[0]) < 4:  # saved before engaged views were added
+            rows = cached(f"launch:{i}", lambda: my_channel.launch_curve(i, published[i]), True)
+        return i, rows
     with ThreadPoolExecutor(6) as pool:
         curves = dict(pool.map(launch, ids))
     return {
@@ -479,7 +482,7 @@ def video_deep(vid, peers, fresh=False):
 
 
 def first_week(fresh=False):
-    """{video_id: [views, subscribers gained, complete]} over each long-form video's first 7 days,
+    """{video_id: [engaged views, subscribers gained, complete, views]} over each long-form video's first 7 days,
     read from the same cached launch curves the video page uses (first run: one call per video)."""
     from concurrent.futures import ThreadPoolExecutor
     with db() as conn:
@@ -489,12 +492,47 @@ def first_week(fresh=False):
     def week(i):
         try:
             rows = cached(f"launch:{i}", lambda: my_channel.launch_curve(i, published[i]), fresh)
+            if rows and len(rows[0]) < 4:  # saved before engaged views were added
+                rows = cached(f"launch:{i}", lambda: my_channel.launch_curve(i, published[i]), True)
         except Exception:
             return i, None
         days = rows[:7]
-        return i, [sum(r[1] for r in days), sum(r[2] for r in days), len(days) == 7]
+        # [engaged views, subs gained, complete, views]
+        return i, [sum(r[3] for r in days), sum(r[2] for r in days), len(days) == 7, sum(r[1] for r in days)]
     with ThreadPoolExecutor(6) as pool:
         return {i: w for i, w in pool.map(week, published) if w}
+
+
+def retention_curve(vid, published, fresh=False):
+    """One video's retention curve, saved in kv; a published video's curve barely moves."""
+    with db() as conn:
+        row = conn.execute("SELECT value FROM kv WHERE key=?", (f"retention:{vid}",)).fetchone()
+    if row and not fresh:
+        return json.loads(row[0])
+    curve = {"video": vid, "points": my_channel.retention(vid, published), "updated": now_iso()}
+    with write_lock, db() as conn:
+        conn.execute("INSERT INTO kv (key, value, updated) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE"
+                     " SET value=excluded.value, updated=excluded.updated",
+                     (f"retention:{vid}", json.dumps(curve), now_iso()))
+    return curve
+
+
+def hold30():
+    """{video_id: % still watching at 30 seconds} for every long-form video. YouTube files a video
+    under "above typical intros" at 50%+. First run fetches each curve (one call per video)."""
+    from concurrent.futures import ThreadPoolExecutor
+    with db() as conn:
+        mine = conn.execute("SELECT value FROM kv WHERE key='my_channel'").fetchone()
+    vids = json.loads(mine[0]).get("videos", []) if mine else []
+
+    def one(v):
+        try:
+            h = my_channel.hold_at(retention_curve(v["id"], v["published"])["points"], v["seconds"])
+            return v["id"], None if h is None else round(h * 100, 1)
+        except Exception:
+            return v["id"], None
+    with ThreadPoolExecutor(6) as pool:
+        return {i: h for i, h in pool.map(one, vids) if h is not None}
 
 
 def competitor_data(ids, fresh=False):
@@ -697,22 +735,13 @@ class Handler(BaseHTTPRequestHandler):
             if not re.fullmatch(r"[\w-]{11}", vid):
                 return self.send_json({"error": "bad video id"}, 400)
             with db() as conn:
-                row = conn.execute("SELECT value FROM kv WHERE key=?", (f"retention:{vid}",)).fetchone()
-            if row and "fresh" not in url.query:
-                return self.send_json(json.loads(row[0]))
-            with db() as conn:
                 mine = conn.execute("SELECT value FROM kv WHERE key='my_channel'").fetchone()
             published = next((v["published"] for v in json.loads(mine[0]).get("videos", []) if v["id"] == vid),
                              my_channel.SINCE) if mine else my_channel.SINCE
             try:
-                curve = {"video": vid, "points": my_channel.retention(vid, published), "updated": now_iso()}
+                return self.send_json(retention_curve(vid, published, fresh="fresh" in url.query))
             except Exception as e:
                 return self.send_json({"error": api_error(e)}, 400)
-            with write_lock, db() as conn:
-                conn.execute("INSERT INTO kv (key, value, updated) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE"
-                             " SET value=excluded.value, updated=excluded.updated",
-                             (f"retention:{vid}", json.dumps(curve), now_iso()))
-            return self.send_json(curve)
         if url.path == "/api/mychannel/video":
             q = urllib.parse.parse_qs(url.query)
             vid = q.get("id", [""])[0]
@@ -726,6 +755,11 @@ class Handler(BaseHTTPRequestHandler):
         if url.path == "/api/mychannel/firstweek":
             try:
                 return self.send_json(first_week(fresh="fresh" in urllib.parse.parse_qs(url.query)))
+            except Exception as e:
+                return self.send_json({"error": api_error(e)}, 400)
+        if url.path == "/api/mychannel/hold30":
+            try:
+                return self.send_json(hold30())
             except Exception as e:
                 return self.send_json({"error": api_error(e)}, 400)
         if url.path == "/api/competitors":

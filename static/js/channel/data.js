@@ -40,16 +40,36 @@ let retention = null;                 // retention curve for the open video {id,
 let deepDive = null;                // video page data from /api/mychannel/video | {id, loading} | {id, error}
 let vidTopic = "";              // Videos page: topic filter
 const MIN_IMPRESSIONS = 300;    // below this a video's CTR is too noisy to judge
-const CTR_GOOD = 5;             // CTR (%) a video needs to count as clicking well
-const RET_GOOD = 40;            // retention (% of the video watched) a video needs to count as holding viewers
+const LENGTH_PEERS = 15;        // a video's retention bar = median of this many videos closest to it in length
 const DIAG = {
-  winner:    { label: "Winner", tip: "Clicks and holds: make more like this" },
-  repackage: { label: "Re-package", tip: "40%+ retention but CTR under 5%: new thumbnail/title" },
-  hook:      { label: "Fix the hook", tip: "5%+ CTR but retention under 40%: tighten the opening" },
-  low:       { label: "Low priority", tip: "CTR under 5% and retention under 40%" },
+  winner:    { label: "Winner", tip: "Clicks and holds above your own medians: make more like this" },
+  repackage: { label: "Re-package", tip: "Holds better than your videos of similar length, but CTR is under your median: new thumbnail/title" },
+  hook:      { label: "Fix the hook", tip: "CTR above your median, but it holds worse than your videos of similar length: tighten the opening" },
+  low:       { label: "Low priority", tip: "Under your CTR median and under the retention of your videos of similar length" },
 };
 const median = a => { const s = [...a].sort((x, y) => x - y); return s.length ? (s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2) : 0; };
-const subsPer1k = x => x.subs_gained != null && x.views ? x.subs_gained / x.views * 1000 : null;
+
+// ---------- the stats, all on ENGAGED views ----------
+// Plain "views" changed meaning on 24 Aug 2026 (a view now counts from the first frame, autoplay
+// included) and roughly doubled this channel's count. AVD and retention are measured on engaged views,
+// so every rate here uses them too.
+const VIEW_COUNT_CHANGE = "2026-08-24";
+const ev = x => x.engaged_views ?? x.views;
+const subsPer1k = x => x.subs_gained != null && ev(x) ? x.subs_gained / ev(x) * 1000 : null;
+const ctrOk = x => (x.impressions || 0) >= MIN_IMPRESSIONS ? x.ctr : null;
+// Watch minutes per 1,000 impressions = CTR % × AVD minutes × 10. Joins the click and the watch:
+// clickbait and a good video with a weak title both score low.
+const watchPer1k = x => ctrOk(x) != null && x.avd != null ? ctrOk(x) * x.avd / 60 * 10 : null;
+// % still watching at 30 seconds (from /api/mychannel/hold30). 50%+ = YouTube's "above typical intros".
+let HOLD = null;
+const hold30 = x => HOLD?.[x.id] ?? null;
+async function loadHold30() {
+  HOLD = {};   // stops a second load starting
+  try { HOLD = await getJSON("/api/mychannel/hold30"); } catch { HOLD = { error: true }; }
+  if (sectionOf(view) === "channel" || view === "dash") renderMeView();
+}
+const holdReady = () => { if (!HOLD) loadHold30(); return HOLD && Object.keys(HOLD).length > 1; };
+
 const niceMax = v => { if (!(v > 0)) return 1; const p = 10 ** Math.floor(Math.log10(v)); return [1, 2, 2.5, 5, 10].map(m => m * p).find(m => m >= v); };
 const shortDate = d => new Date(d + "T00:00:00").toLocaleDateString([], { day: "numeric", month: "short" });
 const pctDelta = (cur, prev) => prev ? (cur - prev) / prev * 100 : null;
@@ -76,24 +96,42 @@ function topicOf(title) {
   return best;
 }
 
-// Videos with enough impressions to judge, tagged by quadrant: CTR against 5%, retention against 40%
+// Your own bars, not fixed ones: CTR against your median CTR, retention against your videos of
+// similar length (longer videos always keep a smaller share, so one fixed % misjudges them).
+function retBarFor(x) {
+  const peers = (myChannel.videos || []).filter(v => v !== x && v.avd_pct != null)
+    .sort((a, b) => Math.abs(a.seconds - x.seconds) - Math.abs(b.seconds - x.seconds)).slice(0, LENGTH_PEERS);
+  return medOf(peers, v => v.avd_pct);
+}
+
+// Tags each judged video with a quadrant, its retention bar and its topic
 function diagnose() {
-  const ok = (myChannel.videos || []).filter(x => x.ctr != null && x.avd_pct != null && (x.impressions || 0) >= MIN_IMPRESSIONS);
-  const medCtr = CTR_GOOD, medRet = RET_GOOD;
-  for (const x of myChannel.videos || []) {
+  const vids = myChannel.videos || [];
+  const ok = vids.filter(x => ctrOk(x) != null && x.avd_pct != null);
+  const ctrBar = medOf(ok, x => x.ctr);
+  for (const x of vids) {
+    x.retBar = retBarFor(x);
+    x.retRel = x.avd_pct != null && x.retBar ? x.avd_pct / x.retBar : null;   // 1.0 = as good as similar-length videos
     const judged = ok.includes(x);
-    x.diag = !judged ? null : x.ctr >= medCtr ? (x.avd_pct >= medRet ? "winner" : "hook") : (x.avd_pct >= medRet ? "repackage" : "low");
+    x.diag = !judged ? null : x.ctr >= ctrBar ? (x.retRel >= 1 ? "winner" : "hook") : (x.retRel >= 1 ? "repackage" : "low");
     x.topic = topicOf(x.title);
   }
-  return { ok, medCtr, medRet };
+  myChannel.ctrBar = ctrBar;
+  return { ok, ctrBar };
 }
+const lowCtr = x => ctrOk(x) != null && myChannel.ctrBar != null && x.ctr < myChannel.ctrBar;
+const lowRet = x => x.retRel != null && x.retRel < 1;
+// Per-video CTR only covers the days the reach report has files for; retention is lifetime
+const ctrSince = () => myChannel.ctr_from ? `since ${shortDate(myChannel.ctr_from)}` : "";
 
 // CTR over the newest `days` of report files, and the same span before it (null if not enough files)
 function ctrWindows(days) {
   const dates = Object.keys(myChannel.reach_daily || {}).sort();
-  const sum = list => { const [i, c] = list.reduce((a, d) => [a[0] + myChannel.reach_daily[d][0], a[1] + myChannel.reach_daily[d][1]], [0, 0]); return i ? c / i * 100 : null; };
-  const cur = dates.slice(-days), prev = dates.slice(-2 * days, -days);
-  return { cur: sum(cur), prev: prev.length === days ? sum(prev) : null, from: cur[0], to: cur[cur.length - 1] };
+  const tot = list => list.reduce((a, d) => [a[0] + myChannel.reach_daily[d][0], a[1] + myChannel.reach_daily[d][1]], [0, 0]);
+  const cur = dates.slice(-days), prev = dates.slice(-2 * days, -days), [ci, cc] = tot(cur), [pi, pc] = tot(prev);
+  const full = prev.length >= days - 3;   // a day or two of missing report files still compares fairly
+  return { cur: ci ? cc / ci * 100 : null, prev: full && pi ? pc / pi * 100 : null, impr: ci || null, imprPrev: full ? pi : null,
+    days: cur.length, from: cur[0], to: cur[cur.length - 1] };
 }
 
 function tile(label, value, delta, upIsGood, note, cls = "") {
@@ -111,7 +149,8 @@ function renderPulse() {
   const net = (c.subscribersGained || 0) - (c.subscribersLost || 0), netPrev = (q.subscribersGained || 0) - (q.subscribersLost || 0);
   const ctr = ctrWindows(p.days);
   return `<div class="kpis five">
-    ${tile("Views", fmt(c.views), pctDelta(c.views, q.views), true, "", "t-sky")}
+    ${tile("Engaged views", fmt(c.engagedViews ?? c.views), pctDelta(c.engagedViews ?? c.views, q.engagedViews ?? q.views), true,
+      c.engagedViews != null ? `${fmt(c.views)} plain views` : "", "t-sky")}
     ${tile("Watch hours", fmt((c.estimatedMinutesWatched || 0) / 60), pctDelta(c.estimatedMinutesWatched, q.estimatedMinutesWatched), true, "", "t-lemon")}
     ${tile("Avg view duration", mmss(c.averageViewDuration), pctDelta(c.averageViewDuration, q.averageViewDuration), true, "", "t-gold")}
     ${tile("Net subscribers", (net >= 0 ? "+" : "") + fmt(net), pctDelta(net, netPrev), true, `+${fmt(c.subscribersGained)} / −${fmt(c.subscribersLost)}`, "t-deep")}

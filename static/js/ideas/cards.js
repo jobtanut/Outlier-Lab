@@ -44,7 +44,8 @@ function render() {
     sc.running ? esc(sc.message) : sc.last_run
       ? `Last run ${new Date(sc.last_run).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })} · ${esc(sc.message)} · ~${sc.units} units`
       : "Not run yet",
-    sc.error ? `<span class="err">${esc(sc.error)}</span>` : ""
+    sc.error ? `<span class="err">${esc(sc.error)}</span>` : "",
+    new Date() < new Date(MIXED_BASELINE_UNTIL) ? `<span title="YouTube changed how public views count on 24 Aug 2026. Videos published since then are compared with baselines that mix both counts, so their scores run high by an unknown amount per channel.">≈ scores on videos after 24 Aug run high until about 20 Feb 2027</span>` : ""
   ].filter(Boolean).join(" · ");
   $("rules").textContent = `${active} channels · ${kws} keywords · watchlist: last ${appState.lookback_days} days, `
     + `searches: last ${appState.search_days} days · `
@@ -118,6 +119,12 @@ function scoreMath(s) {
     + ` · needs ${s.min_score}× at ${fmt(s.subscribers)} subs`;
 }
 
+// Public view counts changed on 24 Aug 2026 (autoplay now counts). A video published after that is
+// compared with a 180-day baseline that mixes both ways of counting, so its score runs high by an
+// unknown amount. Clears itself once baselines are all new-style (~20 Feb 2027).
+const MIXED_BASELINE_UNTIL = "2027-02-20";
+const mixedBaseline = s => new Date() < new Date(MIXED_BASELINE_UNTIL) && (s.published_at || s.published) >= "2026-08-24";
+
 // Killed cards expire (server deletes them) kill_expiry_days after the kill
 function killedPill(s) {
   if (s.status !== "Killed" || !s.killed_at) return "";
@@ -137,7 +144,7 @@ function card(s, i) {
   return `<article class="card ${i === sel ? "sel" : ""}" data-id="${s.video_id}" data-i="${i}">
     <a class="thumb" href="${s.url}" target="_blank" rel="noopener">
       <img loading="lazy" src="https://i.ytimg.com/vi/${s.video_id}/mqdefault.jpg" alt="">
-      <span class="score ${tier(s.score)}" title="${scoreMath(s)}">${s.score.toFixed(2)}×<small>bar ${s.min_score}×</small></span>
+      <span class="score ${tier(s.score)}" title="${scoreMath(s)}${mixedBaseline(s) ? " · ⚠ published after YouTube's 24 Aug view-count change: this score likely runs high" : ""}">${mixedBaseline(s) ? "≈" : ""}${s.score.toFixed(2)}×<small>bar ${s.min_score}×</small></span>
       <span class="dur">${dur(s.seconds)}</span>
     </a>
     <div class="body">
