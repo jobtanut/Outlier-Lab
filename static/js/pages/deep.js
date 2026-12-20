@@ -23,7 +23,7 @@ function deepHTML() {
   const fwState = !firstWeek || firstWeek.loading ? `<p class="hint">Loading the first week of every video… (first time only, about 20 seconds)</p>`
     : firstWeek.error ? `<p class="hint">Not available: ${esc(firstWeek.error)}</p>` : "";
   return `${meHead()}
-  <div class="box"><div class="box-h"><h2>First 7 days</h2><small>views in each video's first week, oldest → newest · dashed = running median of 5 · gold = best quarter</small>
+  <div class="box"><div class="box-h"><h2>First 7 days</h2><small>views in each video's first week, oldest → newest · dashed = running median of 5 · gold = best quarter · ↑ = taller than the chart</small>
       <span class="spacer"></span><button class="rbtn" data-fw-refresh><span>↻</span></button></div>
     ${fwState || `<div class="chart" id="fwChart"></div>${firstWeekSummary(vids)}`}</div>
   <div class="box"><div class="box-h"><h2>Trends over time</h2><small>per upload, running median of 5 · are you getting better?</small></div>
@@ -54,7 +54,7 @@ function drawFirstWeek() {
   const vids = [...myChannel.videos].sort((a, b) => -byNewest(a, b)).filter(v => week7(v) != null);
   const vals = vids.map(week7), top = [...vals].sort((a, b) => b - a)[Math.floor(vals.length / 4)] ?? Infinity;
   barChart($("fwChart"), {
-    label: "Views in the first 7 days per video", H: 220, lineName: "Running median",
+    label: "Views in the first 7 days per video", H: 300, clip: 0.92, lineName: "Running median",
     items: vids.map((v, i) => ({ value: vals[i], cls: vals[i] >= top ? "hi" : "", href: vlink(v.id),
       tip: `<b>${esc(v.title)}</b><br>${v.published} · first 7 days: <b>${fmt(vals[i])}</b> views, ${firstWeek[v.id][1]} subs` })),
     line: rollingMedian(vals), xFmt: i => vids[i].published,
@@ -73,7 +73,7 @@ function drawTrends() {
   const vids = [...myChannel.videos].sort((a, b) => -byNewest(a, b));
   for (const el of document.querySelectorAll("[data-trend]")) {
     const t = TRENDS.find(t => t.key === el.dataset.trend), raw = vids.map(v => t.f(v) ?? null);
-    lineChart(el, { n: vids.length, H: 160, label: t.name, yFmt: t.fmt, xFmt: i => vids[i].published,
+    lineChart(el, { n: vids.length, H: 220, fit: true, label: t.name, yFmt: t.fmt, xFmt: i => vids[i].published,
       series: [...(t.medianOnly ? [] : [{ cls: "peer", name: t.name, values: raw }]), { cls: "main", name: "Running median", values: rollingMedian(raw) }] });
   }
 }

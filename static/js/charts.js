@@ -8,7 +8,7 @@ function showTip(html, cx, cy) {
   t.style.top = Math.max(8, cy - t.offsetHeight - 12) + "px";
 }
 function hideTip() { tipEl().hidden = true; }
-const yTicks = (max, y, x0, x1, fmtv = fmt) => [0, max / 2, max].map(t =>
+const yTicks = (max, y, x0, x1, fmtv = fmt, min = 0) => [min, (min + max) / 2, max].map(t =>
   `<line class="grid" x1="${x0}" x2="${x1}" y1="${y(t)}" y2="${y(t)}"/><text class="axis" x="${x0 - 6}" y="${y(t) + 4}" text-anchor="end">${fmtv(t)}</text>`).join("");
 
 function drawCharts(d) {
@@ -26,17 +26,29 @@ function drawCharts(d) {
 }
 
 // Generic bar chart, one bar per item in order: o = {items: [{value, cls, tip, href}], line: [values] (optional),
-// lineName, yFmt, xFmt(i), H}. Bars with cls "hi" are highlighted, "lo" dimmed; click follows href.
+// lineName, yFmt, xFmt(i), H, clip}. Bars with cls "hi" are highlighted, "lo" dimmed; click follows href.
+// clip (0–1): fit the axis to that share of the bars, so one huge hit doesn't flatten the rest. Taller bars are
+// cut at the top and labelled with their real value.
 function barChart(el, o) {
-  const W = el.clientWidth, H = o.H || 200, L = 48, R = 12, T = 10, B = 24, n = o.items.length, yf = o.yFmt || fmt;
+  const W = el.clientWidth, H = o.H || 200, L = 48, R = 12, T = o.clip ? 36 : 10, B = 24, n = o.items.length, yf = o.yFmt || fmt;
   if (!n) { el.innerHTML = `<p class="hint">Nothing to show yet.</p>`; return; }
-  const max = niceMax(Math.max(1, ...o.items.map(b => b.value || 0), ...(o.line || []).filter(v => v != null)));
+  const vals = o.items.map(b => b.value || 0), lineVals = (o.line || []).filter(v => v != null);
+  const fitTo = o.clip ? [...vals].sort((a, b) => a - b)[Math.floor((n - 1) * o.clip)] * 1.15 : Math.max(...vals);
+  const max = niceMax(Math.max(1, fitTo, ...lineVals));
   const step = (W - L - R) / n, bw = Math.max(2, Math.min(28, step * 0.7));
   const x = i => L + step * (i + 0.5), y = v => T + (H - T - B) * (1 - v / max);
   const line = (o.line || []).map((v, i) => v == null ? "" : `${i && o.line[i - 1] != null ? "L" : "M"}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join("");
   el.innerHTML = `<svg width="${W}" height="${H}" role="img" aria-label="${esc(o.label || "bar chart")}">${yTicks(max, y, L, W - R, yf)}
-    ${o.items.map((b, i) => `<rect class="mark-col ${b.cls || ""}" data-i="${i}" x="${(x(i) - bw / 2).toFixed(1)}" y="${y(b.value || 0).toFixed(1)}"
-      width="${bw.toFixed(1)}" height="${Math.max(0, y(0) - y(b.value || 0)).toFixed(1)}" rx="2" style="cursor:${b.href ? "pointer" : "default"}"/>`).join("")}
+    ${o.items.map((b, i) => `<rect class="mark-col ${b.cls || ""}" data-i="${i}" x="${(x(i) - bw / 2).toFixed(1)}" y="${y(Math.min(max, b.value || 0)).toFixed(1)}"
+      width="${bw.toFixed(1)}" height="${Math.max(0, y(0) - y(Math.min(max, b.value || 0))).toFixed(1)}" rx="2" style="cursor:${b.href ? "pointer" : "default"}"/>`).join("")}
+    ${(() => {  // labels for cut bars; a label too close to the previous one drops a line so they don't overlap
+      let lastX = -1e9, row = 0;
+      return o.items.map((b, i) => {
+        if (!(b.value > max)) return "";
+        row = x(i) - lastX < 44 ? (row + 1) % 2 : 0; lastX = x(i);
+        return `<text class="annot clip-label" x="${x(i)}" y="${12 + row * 12}" text-anchor="middle">↑${yf(b.value)}</text>`;
+      }).join("");
+    })()}
     ${line ? `<path class="median-line" d="${line}"/>` : ""}
     ${o.xFmt ? [0, n - 1].map((i, k) => `<text class="axis" x="${x(i)}" y="${H - 6}" text-anchor="${k ? "end" : "start"}">${o.xFmt(i)}</text>`).join("") : ""}</svg>`;
   el.querySelectorAll("rect[data-i]").forEach(r => {
@@ -47,19 +59,26 @@ function barChart(el, o) {
   });
 }
 
-// Generic line chart: o = {n, series: [{cls, name, values}], xFmt, yFmt, H}. "main" also gets a soft area.
+// Generic line chart: o = {n, series: [{cls, name, values}], xFmt, yFmt, H, fit}. "main" also gets a soft area.
+// fit: the axis spans the data's own range instead of starting at 0, ignoring the top and bottom 5% of thin "peer" points.
 function lineChart(el, o) {
   const W = el.clientWidth, H = o.H || 220, L = 48, R = 12, T = 10, B = 24, n = o.n, yf = o.yFmt || fmt;
   if (!(n >= 2)) { el.innerHTML = `<p class="hint">Not enough days yet.</p>`; return; }
-  const max = niceMax(Math.max(1, ...o.series.flatMap(s => (s.values || []).filter(v => v != null))));
-  const x = i => L + (W - L - R) * i / (n - 1), y = v => T + (H - T - B) * (1 - v / max);
+  let min = 0, max = niceMax(Math.max(1, ...o.series.flatMap(s => (s.values || []).filter(v => v != null))));
+  if (o.fit) {
+    const pts = o.series.flatMap(s => { const v = (s.values || []).filter(a => a != null).sort((a, b) => a - b);
+      return s.cls === "peer" ? v.slice(Math.floor(v.length * .05), Math.ceil(v.length * .95)) : v; });
+    const lo = Math.min(...pts), hi = Math.max(...pts), pad = (hi - lo) * 0.12 || hi * 0.1 || 1;
+    min = Math.max(0, lo - pad); max = hi + pad;
+  }
+  const x = i => L + (W - L - R) * i / (n - 1), y = v => T + (H - T - B) * (1 - (Math.min(max, Math.max(min, v)) - min) / (max - min));
   const path = vals => { let d = "", pen = false; (vals || []).forEach((v, i) => {
     if (v == null) { pen = false; return; } d += `${pen ? "L" : "M"}${x(i).toFixed(1)},${y(v).toFixed(1)}`; pen = true; }); return d; };
   const main = o.series.find(s => s.cls === "main");
-  el.innerHTML = `<svg width="${W}" height="${H}" role="img" aria-label="${esc(o.label || "chart")}">${yTicks(max, y, L, W - R, yf)}
+  el.innerHTML = `<svg width="${W}" height="${H}" role="img" aria-label="${esc(o.label || "chart")}">${yTicks(max, y, L, W - R, yf, min)}
     ${(() => {  // soft area under the main line, from its first to its last real point
       const v = main?.values || [], i0 = v.findIndex(a => a != null), i1 = v.length - 1 - [...v].reverse().findIndex(a => a != null);
-      return i0 < 0 ? "" : `<path class="mark-area" d="${v.slice(i0, i1 + 1).map((a, k) => `${k ? "L" : "M"}${x(i0 + k).toFixed(1)},${y(a ?? 0).toFixed(1)}`).join("")}L${x(i1)},${y(0)}L${x(i0)},${y(0)}Z"/>`;
+      return i0 < 0 ? "" : `<path class="mark-area" d="${v.slice(i0, i1 + 1).map((a, k) => `${k ? "L" : "M"}${x(i0 + k).toFixed(1)},${y(a ?? 0).toFixed(1)}`).join("")}L${x(i1)},${y(min)}L${x(i0)},${y(min)}Z"/>`;
     })()}
     ${o.series.map(s => `<path class="ln ${s.cls}" d="${path(s.values)}"/>`).join("")}
     ${[0, Math.floor((n - 1) / 2), n - 1].map((i, k) => `<text class="axis" x="${x(i)}" y="${H - 6}" text-anchor="${["start", "middle", "end"][k]}">${o.xFmt(i)}</text>`).join("")}

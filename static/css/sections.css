@@ -83,3 +83,4 @@
 .r-two .prow2 > :nth-child(n+6) { display: none; }
 .qkey { display: grid; gap: 16px; } .qkey small { display: block; color: var(--muted); margin-top: 4px; }
 .qkey b { margin-left: 4px; }
+.chart .clip-label { font-size: 12px; paint-order: stroke; stroke: var(--surface); stroke-width: 4px; stroke-linejoin: round; }
