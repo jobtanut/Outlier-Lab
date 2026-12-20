@@ -137,7 +137,7 @@ function thumbsHTML() {
       <button class="btn" data-reseed>↻ Shuffle feed</button>
       <span class="spacer"></span>
       <label class="field">Length <input class="ctl tlen" data-length placeholder="${dur(medOf(myChannel.videos || [], x => x.seconds) || 600)}" value="${esc(thumbLab.length)}"></label>
-      <label class="field"><input type="checkbox" data-dark ${thumbLab.dark ? "checked" : ""}> Dark</label>
+      <button class="btn" data-dark title="Switch YouTube between dark and light">${thumbLab.dark ? "☾ Dark" : "☀ Light"}</button>
       <label class="field"><input type="checkbox" data-mark ${thumbLab.mark ? "checked" : ""}> Outline mine</label>
     </div></div>
   <div class="tnow" id="thumbNow"></div>
@@ -171,6 +171,8 @@ document.addEventListener("click", e => {
   if (show) { thumbLab.on = +show.dataset.show; redrawThumbs(); }
   if (clear) { thumbLab.variants[+clear.dataset.clear] = { img: null, title: "" }; redrawThumbs(); }
   if (lay) { thumbLab.layout = lay.dataset.layout; redrawThumbs(); }
+  const dark = t.closest("[data-dark]");
+  if (dark) { thumbLab.dark = !thumbLab.dark; dark.textContent = thumbLab.dark ? "☾ Dark" : "☀ Light"; drawThumbStage(); }
   if (t.closest("[data-reseed]")) { thumbLab.seed = 1 + Math.floor(Math.random() * 9999); drawThumbStage(); }
   if (t.closest("[data-shuffle]")) {
     const options = thumbLab.variants.map((v, i) => i).filter(i => i !== thumbLab.on && (thumbLab.variants[i].img || thumbLab.variants[i].title));
@@ -198,7 +200,6 @@ document.addEventListener("change", e => {
   if (view !== "packaging") return;
   const t = e.target;
   if (t.dataset.file != null) readImage(t.files[0], +t.dataset.file);
-  if (t.matches("[data-dark]")) { thumbLab.dark = t.checked; drawThumbStage(); }
   if (t.matches("[data-mark]")) { thumbLab.mark = t.checked; drawThumbStage(); }
 });
 document.addEventListener("dragover", e => { if (view === "packaging" && e.target.closest(".tdrop")) { e.preventDefault(); e.target.closest(".tdrop").classList.add("over"); } });
