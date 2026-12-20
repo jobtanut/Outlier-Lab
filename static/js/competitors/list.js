@@ -1,4 +1,4 @@
-// Competitors (#competitors): you next to every competitor, their recent uploads, and the title words that win for them.
+// Competitors (/competitors): you next to every competitor, their recent uploads, and the title words that win for them.
 
 let compFeed = "all";   // recent-videos filter: "all" or "outliers"
 
@@ -44,7 +44,7 @@ function compareTable(data) {
   ];
   const max = cols.map(([, f]) => Math.max(1e-9, ...rows.map(f).filter(v => v != null)));
   return `<div class="ctable"><div class="ctr head"><span>Channel</span>${cols.map(([h]) => `<span class="num">${h}</span>`).join("")}<span>Best recent video</span></div>
-    ${rows.map(r => `<${r.you ? "div" : `a href="#competitor/${r.id}"`} class="ctr ${r.you ? "you" : "clickable"}">
+    ${rows.map(r => `<${r.you ? "div" : `a href="/competitors#${r.id}"`} class="ctr ${r.you ? "you" : "clickable"}">
       <span class="cname">${r.avatar ? `<img class="avatar" src="${esc(r.avatar)}" alt="">` : ""}<b>${esc(r.title)}</b>${r.you ? ` <i>you</i>` : ""}</span>
       ${cols.map(([, f, show], k) => { const v = f(r); return `<span class="num">${show(v)}<i class="cbar" style="width:${v == null ? 0 : Math.max(2, v / max[k] * 100)}%"></i></span>`; }).join("")}
       <span class="cbest">${r.s.best ? `${esc(r.s.best.title)} <span class="badge ${tier(r.s.best.score)}">${r.s.best.score.toFixed(1)}×</span>` : "–"}</span>
@@ -73,3 +73,5 @@ document.addEventListener("change", e => {
   try { localStorage.setItem("compGroup", e.target.value); } catch {}
   loadCompetitors(); renderMeView();
 });
+
+PAGES.competitors = competitorsHTML;

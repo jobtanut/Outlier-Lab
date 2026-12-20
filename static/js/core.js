@@ -3,9 +3,11 @@
 const STATUSES = ["New", "Promoted", "Parked", "Killed"];
 let appState = { channels: [], signals: [], keywords: [], suggested: [], scout: {} };
 let tab = "New", sel = 0, poll = null;
-let view = "dash";            // the page on screen (see route() in main.js)
-let openVideoId = null;      // on #video/<id>
-let openCompetitorId = null; // on #competitor/<id>
+let view = "dash";            // the view on screen: the page, or a tab/sub-page of it (see route() in shell.js)
+// Each page's views register their HTML builder here, e.g. PAGES.dash = dashHTML (drawn by renderMeView)
+const PAGES = {};
+let openVideoId = null;      // on /channel#video/<id>
+let openCompetitorId = null; // on /competitors#<id>
 
 const $ = id => document.getElementById(id);
 const fmt = n => n == null ? "–" : n >= 1e6 ? (n / 1e6).toFixed(1) + "M" : n >= 1e3 ? Math.round(n / 1e3) + "K" : String(Math.round(n));
@@ -20,6 +22,11 @@ const OUTDATED_DAYS = 365;
 const ageDays = s => Math.floor((Date.now() - new Date(s.published_at || s.published)) / 864e5);
 // Score badge color: 100×+ blue, 50×+ purple, 10×+ red, below that dark
 const tier = x => x >= 100 ? "t100" : x >= 50 ? "t50" : x >= 10 ? "t10" : "";
+// Public view counts changed on 24 Aug 2026 (autoplay now counts). A video published after that is
+// compared with a 180-day baseline that mixes both ways of counting, so its score runs high by an
+// unknown amount. Clears itself once baselines are all new-style (~20 Feb 2027).
+const MIXED_BASELINE_UNTIL = "2027-02-20";
+const mixedBaseline = s => new Date() < new Date(MIXED_BASELINE_UNTIL) && (s.published_at || s.published) >= "2026-08-24";
 // Subscriber label: 300K+ gold, 100K+ blue, smaller channels plain
 const subsPill = n => n >= 3e5 ? `<span class="pill subs-gold">${fmt(n)} subs</span>`
   : n >= 1e5 ? `<span class="pill subs-blue">${fmt(n)} subs</span>` : `<span>${fmt(n)} subs</span>`;
@@ -31,7 +38,7 @@ async function api(path, opts = {}) {
     body: opts.body ? JSON.stringify(opts.body) : undefined });
   const data = await r.json();
   if (!r.ok) throw new Error(data.error || "Request failed");
-  appState = data; buildFit(); render(); return data;
+  appState = data; render(); return data;
 }
 
 // For endpoints that answer with other data (competitors, first weeks): returns it and touches nothing else.

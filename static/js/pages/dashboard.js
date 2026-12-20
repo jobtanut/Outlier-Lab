@@ -1,4 +1,4 @@
-// Dashboard (#dash): the glance. Channel health, 'Do this next', the last 28 days, and what competitors and the scout turned up.
+// Dashboard (/dashboard): the glance. Channel health, 'Do this next', the last 28 days, and what competitors and the scout turned up.
 
 // ---------- channel health: five parts, each 0–100, weighted ----------
 function health() {
@@ -81,15 +81,15 @@ function dashHTML() {
       ${renderPulse()}</div>
     ${actionsCard(actions(h))}</div>
   <div class="box"><div class="box-h"><h2>Where the last ${myChannel.pulse?.days || 28} days went</h2><small>reach → click → hold → convert</small><span class="spacer"></span>
-    <a class="link" href="#channel/deep">Deep analysis →</a></div>${chainHTML()}</div>
+    <a class="link" href="/channel#deep">Deep analysis →</a></div>${chainHTML()}</div>
   <div class="row r-split">
     <div class="box"><div class="box-h"><h2>Latest uploads</h2><span class="spacer"></span>
-      <a class="link" href="#channel/videos">All videos →</a></div>${videoTable(latest, null, true)}</div>
+      <a class="link" href="/channel#videos">All videos →</a></div>${videoTable(latest, null, true)}</div>
     <div class="box"><div class="box-h"><h2>Competitor moves</h2><small>their best uploads, last 30 days</small><span class="spacer"></span>
-      <a class="link" href="#competitors">Competitors →</a></div>${competitorMoves()}</div>
+      <a class="link" href="/competitors">Competitors →</a></div>${competitorMoves()}</div>
   </div>
   <div class="box"><div class="box-h"><h2>Fresh ideas</h2><small>top new outliers for your audience</small><span class="spacer"></span>
-    <a class="link" href="#ideas">Ideas →</a></div>${freshIdeas()}</div>`;
+    <a class="link" href="/ideas">Ideas →</a></div>${freshIdeas()}</div>`;
 }
 
 // Competitors' recent videos that beat their own average the most
@@ -108,3 +108,5 @@ function freshIdeas() {
       <img loading="lazy" src="https://i.ytimg.com/vi/${s.video_id}/mqdefault.jpg" alt="">
       <b>${esc(s.title)}</b><small>${esc(s.channel || "")} · <span class="badge ${tier(s.score)}">${s.score.toFixed(0)}×</span></small></a>`).join("")}</div>`;
 }
+
+PAGES.dash = dashHTML;

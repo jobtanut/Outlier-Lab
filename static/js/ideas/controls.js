@@ -54,7 +54,7 @@ async function addVideo(url) {
   try {
     const data = await api("/api/videos", { method: "POST", body: { url } });
     $("videoMsg").textContent = data.message; $("videoUrl").value = "";
-    tab = "New"; if (view !== "ideas") location.hash = "ideas"; render();
+    tab = "New"; render();
     if (data.job) startPoll();  // playlist import runs in the background
   } catch (err) { $("videoMsg").textContent = err.message; }
   finally { $("addVideoBtn").disabled = false; }
@@ -65,7 +65,6 @@ document.addEventListener("paste", e => {
   if (e.target.matches("input, textarea")) return;
   const text = e.clipboardData.getData("text");
   if (!/youtu\.?be/.test(text)) return;
-  if (view !== "ideas") location.hash = "ideas";
   setAddPanel(true); $("videoUrl").value = text.trim(); addVideo(text);
 });
 $("kwKind").onchange = () => { $("kwPillar").hidden = $("kwKind").value === "format"; };
@@ -139,7 +138,7 @@ updateScope();
 
 document.addEventListener("keydown", e => {
   if (e.target.matches("input, select") || e.metaKey || e.ctrlKey) return;
-  if ($("drawer").classList.contains("open") || view !== "ideas") return;
+  if ($("drawer").classList.contains("open")) return;
   const items = visible(), s = items[sel];
   const k = e.key.toLowerCase();
   if (k === "arrowright" || k === "j") { sel = Math.min(sel + 1, items.length - 1); render(); }

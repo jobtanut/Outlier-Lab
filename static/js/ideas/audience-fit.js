@@ -3,29 +3,17 @@
 // --- Audience fit: how well an outlier matches *your* viewers (0–100) ---
 // Built from the My channel data: what viewers search, which topics your own outliers
 // are about, which formats they reward, and which channels they also watch.
-// Topic clusters are stems matched inside titles (Thai has no spaces, so substrings).
-const FIT_CLUSTERS = {
-  "money & freelance": ["หาเงิน", "รายได้", "ฟรีแลนซ์", "freelance", "fastwork", "รวย", "เงิน", "money", "income",
-    "side hustle", "งานออนไลน์", "อาชีพเสริม", "ลงทุน", "invest", "wealth", "rich", "business", "ธุรกิจ",
-    "remote job", "tax", "20s", "อายุ 20", "agency"],
-  "creator & personal brand": ["content", "คอนเทนต์", "youtube", "ยูทูบ", "creator", "personal brand", "แบรนด์",
-    "brand", "funnel", "views", "viral", "editing", "film", "1-person", "one person", "คนเดียว", "audience"],
-  "discipline & self-change": ["วินัย", "monk mode", "discipline", "consisten", "นิสัย", "habit", "เปลี่ยนตัวเอง",
-    "เปลี่ยนชีวิต", "พัฒนาตัวเอง", "self improvement", "journal", "comfort zone", "มั่นใจ", "confiden",
-    "reinvent", "future self", "quit", "ลาออก", "ตื่นเช้า", "grit", "unfair advantage"],
-  "time & focus": ["บริหารเวลา", "เวลา", "time", "focus", "โฟกัส", "สมาธิ", "productiv", "deep work", "flow",
-    "social media", "detox", "โซเชียล", "dopamine", "โดพามีน", "doomscroll"],
-  "learning & systems": ["เรียน", "learn", "study", "studying", "อ่าน", "สมอง", "brain", "ระบบ", "system", "เป้าหมาย",
-    "goal", "intelligence", "memory", "forget", "remember", "iq", "psychology", "จิตวิทยา", "notebook", "to do"],
-};
+// Topic clusters (FIT_CLUSTERS) live in channel/data.js, beside topicOf(), since every page uses them.
 const FIT_EXPERIMENT = /ลอง|ผมลอง|\d+\s*(วัน|ปี|เดือน|days?|months?|years?)|i tried|tried|how i |experiment/i;
 const FIT_HOWTO = /วิธี|how to|\d+\s*(วิธี|ข้อ|นิสัย|สิ่ง|ways|things|habits|tips|rules)|ขั้นตอน|step/i;
 const FIT_ABSTRACT = /mindset|principle|ความลับ|ความฝัน|หลงทาง|ชนะตัวเอง|philosoph/i;
 // Scripts your Thai/English audience can't read (Indic, Arabic, CJK, Cyrillic, Korean)
 const FIT_FOREIGN = /[\u0900-\u0DFF\u0600-\u06FF\u3040-\u30FF\u4E00-\u9FFF\u0400-\u04FF\uAC00-\uD7AF]/;
-let FIT = null;  // built from myChannel once My channel data is loaded
+let FIT = null;  // built from myChannel and your card picks; rebuilt when either is reloaded
+let FIT_FROM = [];
 
 function buildFit() {
+  FIT_FROM = [myChannel, appState];
   if (!myChannel || !myChannel.videos) { FIT = null; return; }
   const has = (t, stems) => stems.some(w => t.toLowerCase().includes(w.toLowerCase()));
   // Cluster weight = search demand + proof from your own outliers, normalised to the strongest
@@ -51,6 +39,7 @@ function buildFit() {
 
 // {score, reasons[]}; null when there's no channel data yet
 function audienceFit(s) {
+  if (FIT_FROM[0] !== myChannel || FIT_FROM[1] !== appState) buildFit();
   if (!FIT) return null;
   const t = s.title, reasons = [];
   let topic = 0, topicName = "";

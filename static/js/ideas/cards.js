@@ -10,14 +10,12 @@ function visible() {
   return list.sort((a, b) => key(b) - key(a));
 }
 
-function render() {
+// Ideas' part of render() (shell.js draws the shared job bar first)
+function renderPage() {
   renderKillOutdated();
   const counts = Object.fromEntries(STATUSES.map(st => [st, appState.signals.filter(s => s.status === st).length]));
   $("tabs").innerHTML = STATUSES.map(st =>
     `<button class="tab ${st === tab ? "on" : ""}" data-tab="${st}">${st}<b>${counts[st]}</b></button>`).join("");
-  const meMode = view !== "ideas";
-  $("meView").hidden = !meMode; $("grid").hidden = meMode; $("keys").hidden = meMode;
-  if (meMode) renderMeView();
 
   // channel filter lists every channel that has a card, watched or not
   const cur = $("chFilter").value;
@@ -27,14 +25,6 @@ function render() {
     .map(([id, t]) => `<option value="${id}" ${id === cur ? "selected" : ""}>${esc(t)}</option>`).join("");
 
   const sc = appState.scout || {};
-  // Progress bar along the bottom of the header while any job runs (sliding stripe until a % is known)
-  $("jobRow").hidden = !sc.running;
-  const track = $("jobRow").querySelector(".jobtrack");
-  track.classList.toggle("indeterminate", sc.running && sc.progress == null);
-  track.querySelector("i").style.width = sc.running && sc.progress != null ? `${Math.max(2, sc.progress * 100)}%` : "";
-  $("jobPct").textContent = sc.running && sc.progress != null ? `${Math.round(sc.progress * 100)}%` : "";
-  $("stopJob").disabled = !!sc.cancel;
-  $("stopJob").textContent = sc.cancel ? "Stopping…" : "■ Stop";
   $("scoutScope").disabled = !!sc.running;
   $("runScout").disabled = !!sc.running || !selectedScopes().length;
   $("runScout").textContent = sc.running ? "Scouting…" : "Run scout";
@@ -118,12 +108,6 @@ function scoreMath(s) {
   return `${n(s.views)} views ÷ ${n(s.median_views)} channel avg (same period) = ${s.score.toFixed(2)}×`
     + ` · needs ${s.min_score}× at ${fmt(s.subscribers)} subs`;
 }
-
-// Public view counts changed on 24 Aug 2026 (autoplay now counts). A video published after that is
-// compared with a 180-day baseline that mixes both ways of counting, so its score runs high by an
-// unknown amount. Clears itself once baselines are all new-style (~20 Feb 2027).
-const MIXED_BASELINE_UNTIL = "2027-02-20";
-const mixedBaseline = s => new Date() < new Date(MIXED_BASELINE_UNTIL) && (s.published_at || s.published) >= "2026-08-24";
 
 // Killed cards expire (server deletes them) kill_expiry_days after the kill
 function killedPill(s) {

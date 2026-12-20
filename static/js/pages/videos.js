@@ -1,4 +1,4 @@
-// Channel → Videos (#channel/videos): topic cards and the sortable table of every video.
+// Channel → Videos (/channel#videos): topic cards and the sortable table of every video.
 
 let meSort = "newest";
 function videosHTML() {
@@ -27,3 +27,5 @@ function videosHTML() {
     ${videoTable(vids)}
     ${myChannel.shorts ? `<p class="hint" style="margin-top:12px">${myChannel.shorts} Short(s) left out: everything here compares long-form videos.</p>` : ""}</div>`;
 }
+
+PAGES.videos = videosHTML;

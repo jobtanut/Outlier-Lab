@@ -1,4 +1,4 @@
-// Channel → Overview (#channel): the full picture over time. Daily views and subscribers,
+// Channel → Overview (/channel): the full picture over time. Daily views and subscribers,
 // CTR × retention for every video, and the complete upload list.
 
 function channelOverviewHTML(d) {
@@ -16,7 +16,7 @@ function channelOverviewHTML(d) {
     <div class="box"><div class="box-h"><h2>What the quadrants mean</h2></div>${quadrantKey(d)}</div>
   </div>
   <div class="box"><div class="box-h"><h2>Latest uploads</h2>${rb("videos")}${rb("ctr", "CTR")}<span class="spacer"></span>
-    <a class="link" href="#channel/videos">All videos →</a></div>${videoTable([...myChannel.videos].sort(byNewest).slice(0, 10))}</div>`;
+    <a class="link" href="/channel#videos">All videos →</a></div>${videoTable([...myChannel.videos].sort(byNewest).slice(0, 10))}</div>`;
 }
 
 // How many videos sit in each quadrant, and what to do about each
@@ -26,3 +26,5 @@ function quadrantKey(d) {
     return `<div><span class="pill diag-${k}">${x.label}</span> <b>${n}</b><small>${esc(x.tip)}</small></div>`;
   }).join("")}</div>`;
 }
+
+PAGES.overview = channelOverviewHTML;

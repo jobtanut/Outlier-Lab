@@ -1,4 +1,4 @@
-// Packaging (#packaging): test up to 3 thumbnail + title variants inside a mock YouTube feed
+// Packaging (/packaging): test up to 3 thumbnail + title variants inside a mock YouTube feed
 // made of your Promoted scout outliers. One variant shows at a time; Shuffle picks another.
 // Nothing is uploaded or saved: images stay in this page (FileReader) and are gone on reload.
 
@@ -216,3 +216,5 @@ document.addEventListener("paste", e => {
   const file = [...(e.clipboardData?.files || [])].find(f => f.type.startsWith("image/"));
   if (file) { e.preventDefault(); readImage(file, thumbLab.on); }
 });
+
+PAGES.packaging = thumbsHTML;

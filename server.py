@@ -28,7 +28,17 @@ ROOT = Path(__file__).resolve().parent
 # Env overrides exist for testing (e.g. a 90-day run into a throwaway db)
 DB_PATH = Path(os.environ.get("SCOUT_DB", ROOT / "data" / "scout.db"))
 STATIC = ROOT / "static"
-INDEX = STATIC / "index.html"
+INDEX = STATIC / "index.html"   # "/": forwards old one-page links (/#ideas …) to their page
+# One HTML file per sidebar section. Pages pull shared markup from static/html/ with
+# <!--#include name--> (sidebar, header pieces, overlays, shared scripts), filled in as they're served.
+PAGES = {"/dashboard": "dashboard", "/channel": "channel", "/competitors": "competitors",
+         "/ideas": "ideas", "/packaging": "packaging"}
+INCLUDE = re.compile(r"<!--#include ([\w-]+)-->")
+
+
+def page_html(name):
+    text = (STATIC / f"{name}.html").read_text(encoding="utf-8")
+    return INCLUDE.sub(lambda m: (STATIC / "html" / f"{m.group(1)}.html").read_text(encoding="utf-8").rstrip("\n"), text)
 # Page assets the browser may fetch: /css/*.css and /js/**/*.js under static/
 ASSET_TYPES = {".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8"}
 PORT = int(os.environ.get("SCOUT_PORT", 8765))
@@ -815,8 +825,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json(json.loads(row[0]) if row else {})
         if url.path.startswith(("/css/", "/js/")):
             return self.send_asset(url.path)
-        if self.path in ("/", "/index.html"):
-            body = INDEX.read_bytes()
+        if url.path in PAGES or url.path in ("/", "/index.html"):
+            body = page_html(PAGES[url.path]).encode() if url.path in PAGES else INDEX.read_bytes()
             self.send_response(200)
             self.send_header("Content-Type", "text/html; charset=utf-8")
             self.send_header("Cache-Control", "no-cache")

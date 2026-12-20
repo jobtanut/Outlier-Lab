@@ -67,7 +67,7 @@ function compVideoList(videos, showChannel = true) {
   return `<div class="clist">${videos.map(v => `<div class="crow">
       <a href="https://www.youtube.com/watch?v=${v.id}" target="_blank" rel="noopener"><img loading="lazy" src="https://i.ytimg.com/vi/${v.id}/mqdefault.jpg" alt=""></a>
       <span><a class="vt" href="https://www.youtube.com/watch?v=${v.id}" target="_blank" rel="noopener">${esc(v.title)}</a>
-        <span class="vsub">${showChannel ? `<a href="#competitor/${v.channel_id}">${esc(v.channel)}</a> · ` : ""}${ago(v.published_at)} · ${dur(v.seconds)}</span></span>
+        <span class="vsub">${showChannel ? `<a href="/competitors#${v.channel_id}">${esc(v.channel)}</a> · ` : ""}${ago(v.published_at)} · ${dur(v.seconds)}</span></span>
       <span class="num">${fmt(v.views)}</span>
       <span class="num">${scoreBadge(v)}</span>
     </div>`).join("")}</div>`;

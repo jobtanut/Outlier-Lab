@@ -1,34 +1,46 @@
 # Outlier Lab front end
 
-No build step: `index.html` loads plain CSS and JS files in a fixed order. The JS files share one global scope, so a function in one file can be called from any file loaded after it.
+No build step. Each sidebar section is its own HTML page that loads only the CSS and JS it needs. The JS files on a page share one global scope, so a function in one file can be called from any file loaded after it.
 
-## Where things live
+## Pages
 
-The sidebar has four sections. Channel has its own menu across the top of the page.
+| Page | URL | HTML | Its scripts |
+| :--- | :--- | :--- | :--- |
+| Dashboard | `/dashboard` | `dashboard.html` | `js/pages/dashboard.js` (health score, "Do this next", competitor moves, fresh ideas) |
+| Channel | `/channel` (Overview) | `channel.html` | `js/pages/channel-overview.js` |
+| | `/channel#videos` | | `js/pages/videos.js` |
+| | `/channel#deep` | | `js/pages/deep.js` (first 7 days, trends, topics, packaging, timing) |
+| | `/channel#audience` | | `js/pages/audience.js` |
+| | `/channel#video/<id>` | | `js/pages/video.js` |
+| Competitors | `/competitors` | `competitors.html` | `js/competitors/list.js` |
+| | `/competitors#<channel id>` | | `js/competitors/channel.js` |
+| Ideas | `/ideas` (`#sources` opens the Sources drawer) | `ideas.html` | `js/ideas/*.js` (the outlier scout) |
+| Packaging | `/packaging` | `packaging.html` | `js/pages/packaging.js` + `css/packaging.css` (up to 3 thumbnail/title variants in a mock YouTube feed of your Promoted outliers: home, search, up next, mobile; nothing saved) |
 
-| Section | Page (URL) | File |
-| :--- | :--- | :--- |
-| Dashboard | `#dash` | `js/pages/dashboard.js` (health score, "Do this next", competitor moves, fresh ideas) |
-| Channel | Overview `#channel` | `js/pages/channel-overview.js` |
-| | Videos `#channel/videos` | `js/pages/videos.js` |
-| | Deep analysis `#channel/deep` | `js/pages/deep.js` (first 7 days, trends, topics, packaging, timing) |
-| | Audience `#channel/audience` | `js/pages/audience.js` |
-| | One video `#video/<id>` | `js/pages/video.js` |
-| Competitors | All `#competitors` | `js/competitors/list.js` |
-| | One channel `#competitor/<id>` | `js/competitors/channel.js` |
-| Ideas | `#ideas` | `js/ideas/*.js` (the outlier scout) |
-| Packaging | `#packaging` | `js/pages/packaging.js` + `css/packaging.css` (up to 3 thumbnail/title variants in a mock YouTube feed of your Promoted outliers: home, search, up next, mobile; nothing saved) |
+`index.html` (`/`) only forwards: old one-page links like `/#channel/videos` or `/#ideas` land on the page they now live on, and anything else goes to the Dashboard.
+
+### Shared markup: `html/`
+
+Pages pull the parts they all share with `<!--#include name-->`; the server fills these in when it serves the page (`page_html()` in `server.py`). Edit the sidebar once, in `html/sidebar.html`.
+
+- `head.html`: meta tags, fonts, `base.css` and `components.css`. A page's own CSS goes right after it, then `styles.html` (shell, pages, sections, profile, polish).
+- `sidebar.html`, `profile-button.html`, `jobrow.html` (the progress bar with Stop), `overlays.html` (chart tooltip, profile menu, toast).
+- `scripts-first.html` (`core.js`, `channel/data.js`) and `scripts-last.html` (`profile.js`, `shell.js`).
+
+### How a page draws
+
+`shell.js` (last on every page) reads `<body data-page>`, marks the sidebar, turns the URL hash into `view`, and calls `render()`: the shared job bar, then the page's own `renderPage()`. Ideas defines `renderPage()` in `ideas/cards.js`; every other page draws into `#meView` through `channel/view.js`, where each view registers its builder (`PAGES.deep = deepHTML`).
 
 Shared code:
 
-- `js/core.js`: app state, formatting helpers, `api()` (calls that return the app state) and `getJSON()` (everything else).
-- `js/channel/data.js`: `myChannel` (your channel's data) and the shared maths.
+- `js/core.js`: app state, `PAGES`, formatting helpers, `api()` (calls that return the app state) and `getJSON()` (everything else).
+- `js/channel/data.js`: `myChannel` (your channel's data), topics (`FIT_CLUSTERS`, `topicOf`) and the shared maths.
 - `js/channel/widgets.js`: the video table and the channel header strip.
-- `js/channel/view.js`: picks which page to draw, and the Channel menu.
+- `js/channel/view.js`: draws the open view into `#meView`, and the Channel menu.
 - `js/competitors/data.js`: loads competitors, summary numbers, title-word analysis.
 - `js/charts.js`: every chart (hand-built SVG), including the generic `lineChart` and `barChart`.
 - `js/profile.js`: profile menu, theme, YouTube connection check.
-- `js/main.js`: routing and start-up. Always loaded last.
+- `js/shell.js`: page routing, sidebar, job bar and Stop, polling, toasts, start-up. Always loaded last. Channel data refreshes on page load only when it's over 6 hours old.
 
 Competitors are one group of the Ideas watchlist (Direct by default; switch it on the Competitors page). Their data comes from `/api/competitors` and is cached for 20 hours.
 
@@ -38,7 +50,7 @@ Competitors are one group of the Ideas watchlist (Direct by default; switch it o
 | :--- | :--- |
 | `appState` | Ideas data from `/api/state`: cards, channels, keywords, scout job status |
 | `myChannel` | Your channel's data from `/api/mychannel` |
-| `view`, `openVideoId` | Which page is open, and which video on the video page |
+| `PAGE`, `view`, `openVideoId` | Which page this is, which view of it is open, and which video on the video page |
 | `deepDive` | The open video's launch curves, traffic and recent views |
 | `retention` | The open video's retention curve |
 | `firstWeek` | First 7 days for every video: `[engaged views, subs, complete, plain views]` |

@@ -1,4 +1,4 @@
-// Channel → Deep analysis (#channel/deep): the stats chain and the patterns across all your long-form videos.
+// Channel → Deep analysis (/channel#deep): the stats chain and the patterns across all your long-form videos.
 //   1. The 28-day chain                 5. Topic performance
 //   2. Recent uploads, link by link     6. Packaging (title and length patterns)
 //   3. First 7 days of each video       7. Timing (day, hour, gap since the last upload)
@@ -174,3 +174,5 @@ function timingHTML(vids) {
 document.addEventListener("click", e => {
   if (e.target.closest("[data-fw-refresh]") && view === "deep") { loadFirstWeek(true); renderMeView(); }
 });
+
+PAGES.deep = deepHTML;

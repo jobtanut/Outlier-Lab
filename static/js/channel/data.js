@@ -12,7 +12,6 @@ const countryName = c => { try { return new Intl.DisplayNames(["en"], { type: "r
 
 async function loadMe() {
   try { myChannel = await (await fetch("/api/mychannel")).json(); } catch { myChannel = {}; }
-  buildFit();
   render();
   if (view === "video" && openVideoId && deepDive?.id !== openVideoId) loadDeep(openVideoId);
 }
@@ -67,7 +66,7 @@ const hold30 = x => HOLD?.[x.id] ?? null;
 async function loadHold30() {
   HOLD = {};   // stops a second load starting
   try { HOLD = await getJSON("/api/mychannel/hold30"); } catch { HOLD = { error: true }; }
-  if (sectionOf(view) === "channel" || view === "dash") renderMeView();
+  if (PAGE === "channel" || PAGE === "dash") renderMeView();
 }
 const holdReady = () => { if (!HOLD) loadHold30(); return HOLD && Object.keys(HOLD).length > 1; };
 
@@ -83,9 +82,25 @@ const lerp = (v, pts) => {  // piecewise-linear map through [[x, y], ...]
   return pts[pts.length - 1][1];
 };
 const byNewest = (a, b) => new Date(b.published_at || b.published) - new Date(a.published_at || a.published);
-const vlink = id => `#video/${id}`;
+const vlink = id => `/channel#video/${id}`;
 const medOf = (list, f) => { const a = list.map(f).filter(v => v != null && isFinite(v)); return a.length ? median(a) : null; };
 const status = s => s == null ? ["–", ""] : s >= 70 ? ["Strong", "good"] : s >= 45 ? ["OK", "ok"] : ["Weak", "weak"];
+
+// Topic clusters are stems matched inside titles (Thai has no spaces, so substrings).
+const FIT_CLUSTERS = {
+  "money & freelance": ["หาเงิน", "รายได้", "ฟรีแลนซ์", "freelance", "fastwork", "รวย", "เงิน", "money", "income",
+    "side hustle", "งานออนไลน์", "อาชีพเสริม", "ลงทุน", "invest", "wealth", "rich", "business", "ธุรกิจ",
+    "remote job", "tax", "20s", "อายุ 20", "agency"],
+  "creator & personal brand": ["content", "คอนเทนต์", "youtube", "ยูทูบ", "creator", "personal brand", "แบรนด์",
+    "brand", "funnel", "views", "viral", "editing", "film", "1-person", "one person", "คนเดียว", "audience"],
+  "discipline & self-change": ["วินัย", "monk mode", "discipline", "consisten", "นิสัย", "habit", "เปลี่ยนตัวเอง",
+    "เปลี่ยนชีวิต", "พัฒนาตัวเอง", "self improvement", "journal", "comfort zone", "มั่นใจ", "confiden",
+    "reinvent", "future self", "quit", "ลาออก", "ตื่นเช้า", "grit", "unfair advantage"],
+  "time & focus": ["บริหารเวลา", "เวลา", "time", "focus", "โฟกัส", "สมาธิ", "productiv", "deep work", "flow",
+    "social media", "detox", "โซเชียล", "dopamine", "โดพามีน", "doomscroll"],
+  "learning & systems": ["เรียน", "learn", "study", "studying", "อ่าน", "สมอง", "brain", "ระบบ", "system", "เป้าหมาย",
+    "goal", "intelligence", "memory", "forget", "remember", "iq", "psychology", "จิตวิทยา", "notebook", "to do"],
+};
 
 // A video's topic: the FIT_CLUSTERS cluster whose stems its title matches most
 function topicOf(title) {

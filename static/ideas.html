@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<head>
+<title>Ideas · Outlier Lab</title>
+<!--#include head-->
+<link rel="stylesheet" href="/css/ideas.css">
+<!--#include styles-->
+</head>
+<body data-page="ideas">
+<div class="app ideas">
+<!--#include sidebar-->
+<div class="stage">
+<header>
+  <div class="bar">
+    <h1 class="page-title">Ideas</h1>
+        <div class="tabs" id="tabs"></div>
+    <div class="run">
+      <button class="btn primary" id="runScout">Run scout</button>
+      <button class="scope" id="scoutScope" aria-haspopup="true" aria-expanded="false" aria-controls="scopeMenu"
+        title="What to scout"><span id="scopeLabel">All</span></button>
+    </div>
+    <button class="icon-btn" id="toggleAdd" aria-expanded="false" aria-controls="addPanel" title="Add a video by link">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v12M4 10h12"/></svg>
+      <span class="lbl">Add video</span>
+    </button>
+    <button class="icon-btn" id="toggleFilters" aria-expanded="false" aria-controls="filterPanel" title="Filters &amp; sort">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h9M15 5h2M3 10h3M9 10h8M3 15h7M13 15h4"/><circle cx="13.5" cy="5" r="1.6"/><circle cx="7.5" cy="10" r="1.6"/><circle cx="11.5" cy="15" r="1.6"/></svg>
+      <span class="lbl">Filters</span><b class="count" id="filterCount"></b>
+    </button>
+    <button class="icon-btn" id="openWatch" title="Sources, keywords &amp; YouTube connection">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 5h12M4 10h12M4 15h7"/></svg>
+      <span class="lbl">Sources</span><b class="count" id="sugBadge"></b>
+    </button>
+<!--#include profile-button-->
+  </div>
+    <form class="panel" id="addPanel" hidden>
+    <div class="prow">
+      <input class="ctl grow" id="videoUrl" placeholder="Paste a YouTube video or playlist link (or press ⌘V anywhere)">
+      <button class="btn primary" type="submit" id="addVideoBtn">Add &amp; score</button>
+    </div>
+    <div class="prow foot"><span id="videoMsg">Scores it against that channel's average. Added even if it's below the bar.</span></div>
+  </form>
+  <div class="panel" id="filterPanel" hidden>
+    <div class="prow">
+      <label class="field"><span>Sort</span>
+        <select class="ctl" id="sort">
+          <option value="foryou">For you (fit × outlier)</option>
+          <option value="fit">Audience fit</option>
+          <option value="score">Highest score</option>
+          <option value="ratio">Furthest above bar</option>
+          <option value="views">Most views</option>
+          <option value="vph">Views per hour</option>
+          <option value="newest">Newest</option>
+        </select>
+      </label>
+      <label class="field"><span>Source</span>
+        <select class="ctl" id="srcFilter">
+          <option value="">All</option>
+          <option value="Watchlist">Watchlist</option>
+          <option value="Search">Topic search</option>
+          <option value="Format">Format search</option>
+          <option value="Manual">Added by link</option>
+        </select>
+      </label>
+      <label class="field"><span>Channel</span><select class="ctl" id="chFilter"></select></label>
+    </div>
+    <div class="prow">
+      <span class="flabel">Subs</span>
+      <div class="chips" id="subsChips"></div>
+      <div class="range">
+        <input class="ctl" id="subsMin" placeholder="Min e.g. 50K" inputmode="decimal" aria-label="Minimum subscribers">
+        <div class="dual" id="subsSlider">
+          <div class="dual-track"><i></i></div>
+          <input type="range" min="0" max="1000" value="0" data-end="lo" aria-label="Minimum subscribers slider">
+          <input type="range" min="0" max="1000" value="1000" data-end="hi" aria-label="Maximum subscribers slider">
+        </div>
+        <input class="ctl" id="subsMax" placeholder="Max e.g. 1M" inputmode="decimal" aria-label="Maximum subscribers">
+      </div>
+    </div>
+    <div class="prow">
+      <span class="flabel">Length</span>
+      <div class="chips" id="lenChips"></div>
+      <div class="range">
+        <input class="ctl" id="lenMin" placeholder="Min e.g. 8 min" inputmode="decimal" aria-label="Minimum video length in minutes">
+        <div class="dual" id="lenSlider">
+          <div class="dual-track"><i></i></div>
+          <input type="range" min="0" max="1000" value="0" data-end="lo" aria-label="Minimum video length in minutes slider">
+          <input type="range" min="0" max="1000" value="1000" data-end="hi" aria-label="Maximum video length in minutes slider">
+        </div>
+        <input class="ctl" id="lenMax" placeholder="Max e.g. 30 min" inputmode="decimal" aria-label="Maximum video length in minutes">
+      </div>
+    </div>
+    <div class="prow foot">
+      <span id="rules"></span>
+      <span class="foot-actions">
+        <button class="link danger" id="killOutdated" hidden></button>
+        <button class="link" id="resetFilters">Reset filters</button>
+      </span>
+    </div>
+  </div>
+  <div class="status-line" id="statusLine"></div>
+<!--#include jobrow-->
+</header>
+
+<main>
+  <div class="grid" id="grid"></div>
+  <div class="keys" id="keys">
+    <kbd>←</kbd> <kbd>→</kbd> select · <kbd>P</kbd> promote · <kbd>L</kbd> park · <kbd>X</kbd> kill · <kbd>U</kbd> back to New · <kbd>O</kbd> open video
+  </div>
+</main>
+</div>
+</div>
+
+<!--#include overlays-->
+<!-- Run scout ▾ menu: lives at body level (position: fixed) so it never affects the one-line header fit -->
+<div class="scope-menu" id="scopeMenu" role="menu" hidden>
+  <div class="scope-head">What to scout</div>
+  <label><input type="checkbox" value="channels" checked><span>Channels<small>your watchlist · ~5 units each</small></span></label>
+  <label><input type="checkbox" value="keywords" checked><span>Topics<small>topic keywords · ~100 units each</small></span></label>
+  <label><input type="checkbox" value="formats" checked><span>Formats<small>title formats · ~100 units each</small></span></label>
+</div>
+<div class="scrim" id="scrim"></div>
+<aside class="drawer" id="drawer" aria-label="Channels and keywords">
+  <header><h3>Channels &amp; keywords</h3><button class="btn" id="closeWatch">Close</button></header>
+  <div class="dtabs" id="dtabs">
+    <button class="tab on" data-dtab="watch">Watchlist</button>
+    <button class="tab" data-dtab="sug">Suggested<b id="sugCount">0</b></button>
+    <button class="tab" data-dtab="kw">Keywords</button>
+    <button class="tab" data-dtab="me">My channel</button>
+  </div>
+  <section data-panel="watch">
+    <form class="add" id="addForm">
+      <input class="ctl" id="addInput" placeholder="Channel URL, @handle or UC… ID">
+      <select class="ctl" id="addGroup"><option>Direct</option><option>Adjacent</option><option>Global</option></select>
+      <button class="btn primary" type="submit">Add</button>
+      <div class="msg" id="addMsg"></div>
+    </form>
+    <div class="list" id="chList"></div>
+  </section>
+  <section data-panel="sug" hidden>
+    <p class="hint">Channels outside your watchlist that search found with 2+ outliers, or one at 2× its bar or more.</p>
+    <div class="list" id="sugList"></div>
+  </section>
+  <section data-panel="me" hidden>
+    <p class="hint">Connect your own channel (read-only) so Outlier Lab can learn its private data: CTR, retention, search terms and traffic. Your login stays on this Mac.</p>
+    <div class="list" id="meBox"></div>
+  </section>
+  <section data-panel="kw" hidden>
+    <p class="hint">Topics find your subject in any channel. Formats find title patterns from any niche, to borrow and flip. Each active one is one search per run (100 of your 10,000 daily units).</p>
+    <form class="add" id="kwForm">
+      <select class="ctl" id="kwKind"><option value="topic">Topic</option><option value="format">Format</option></select>
+      <input class="ctl" id="kwTerm" placeholder="Keyword">
+      <select class="ctl" id="kwLang"><option>TH</option><option>EN</option></select>
+      <input class="ctl" id="kwPillar" placeholder="Pillar" list="pillars" style="flex:0 1 120px">
+      <datalist id="pillars"></datalist>
+      <button class="btn primary" type="submit">Add</button>
+      <div class="msg" id="kwMsg"></div>
+    </form>
+    <div class="list" id="kwList"></div>
+  </section>
+</aside>
+
+<!--#include scripts-first-->
+<script src="/js/ideas/filters.js"></script>
+<script src="/js/ideas/audience-fit.js"></script>
+<script src="/js/ideas/cards.js"></script>
+<script src="/js/ideas/controls.js"></script>
+<script src="/js/ideas/drawer.js"></script>
+<!--#include scripts-last-->
+</body>
+</html>

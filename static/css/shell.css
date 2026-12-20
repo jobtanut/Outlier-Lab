@@ -24,7 +24,6 @@ body { background: var(--frame); }
 .page-title { margin: 0 8px 0 0; font-size: 24px; font-weight: 750; letter-spacing: -.03em; }
 main, .panel, .status-line, .jobrow { max-width: none; padding-left: 32px; padding-right: 32px; }
 main { padding-top: 12px; padding-bottom: 36px; }
-.app:not(.ideas) .ideas-only { display: none !important; }
 .btn, select.ctl { border-radius: 999px; }
 .btn { padding: 8px 16px; }
 #meView { gap: 24px; }

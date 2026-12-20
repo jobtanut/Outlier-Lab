@@ -2,6 +2,8 @@
 
 const drawer = open => { $("drawer").classList.toggle("open", open); $("scrim").classList.toggle("open", open); };
 $("openWatch").onclick = () => drawer(true);
+// The profile menu's "Scout sources" link on other pages comes here as /ideas#sources
+if (location.hash === "#sources") { drawer(true); history.replaceState(null, "", location.pathname); }
 $("closeWatch").onclick = $("scrim").onclick = () => drawer(false);
 $("addForm").onsubmit = async e => {
   e.preventDefault(); $("addMsg").textContent = "";

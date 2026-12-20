@@ -53,8 +53,8 @@ document.addEventListener("keydown", e => { if (e.key === "Escape") setProfileMe
 addEventListener("resize", () => setProfileMenu(false));
 $("profileMenu").onclick = async e => {
   const t = e.target.closest("[data-pm-theme]");
-  if (t) { applyTheme(t.dataset.pmTheme); renderProfile(); if (view !== "ideas" && myChannel?.updated) renderMeView(); return; }
-  if (e.target.closest("[data-pm-sources]")) { setProfileMenu(false); drawer(true); return; }
+  if (t) { applyTheme(t.dataset.pmTheme); renderProfile(); render(); return; }
+  if (e.target.closest("[data-pm-sources]")) { setProfileMenu(false); PAGE === "ideas" ? drawer(true) : location.href = "/ideas#sources"; return; }
   const d = e.target.closest("[data-pm-disconnect]");
   if (d) {
     if (!d.dataset.armed) { d.dataset.armed = "1"; d.textContent = "Click again to disconnect"; return; }

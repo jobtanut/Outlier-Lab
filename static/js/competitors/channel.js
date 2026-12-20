@@ -1,4 +1,4 @@
-// One competitor (#competitor/<channel id>): how they're doing, every recent upload, what wins for them, and how you compare.
+// One competitor (/competitors#<channel id>): how they're doing, every recent upload, what wins for them, and how you compare.
 
 let compSort = "newest";   // recent-videos order: "newest" or "score"
 
@@ -12,7 +12,7 @@ function openCompetitor() {
 
 function competitorPageHTML() {
   const c = openCompetitor();
-  const back = `<a class="back" href="#competitors">← All competitors</a>`;
+  const back = `<a class="back" href="/competitors">← All competitors</a>`;
   if (!c) return back + `<p class="hint">Loading channel…</p>`;
   if (c.error) return back + `<p class="hint">Not available: ${esc(c.error)}</p>`;
 
@@ -62,3 +62,5 @@ document.addEventListener("click", e => {
   const b = e.target.closest("[data-comp-sort]");
   if (b && view === "competitor") { compSort = b.dataset.compSort; renderMeView(); }
 });
+
+PAGES.competitor = competitorPageHTML;

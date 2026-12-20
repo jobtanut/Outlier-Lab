@@ -1,4 +1,7 @@
-// Draws whichever page is open (all but Ideas), handles its buttons, and polls refresh jobs (with a toast when done).
+// Draws the open view of every page except Ideas (they all live in #meView) and handles its buttons.
+// Each page's scripts register their views in PAGES; renderPage() is what shell.js's render() calls.
+
+const renderPage = () => renderMeView();
 
 function renderMeView() {
   const v = $("meView");
@@ -13,12 +16,7 @@ function renderMeView() {
   // The Packaging page keeps its own inputs: a scout poll redrawing it would wipe what you're typing
   if (view === "packaging" && $("thumbLab")) return;
   const d = diagnose();
-  const pages = {
-    dash: dashHTML, overview: channelOverviewHTML, videos: videosHTML, deep: deepHTML, audience: audienceHTML,
-    video: videoPageHTML, competitors: competitorsHTML, competitor: competitorPageHTML,
-    packaging: thumbsHTML,
-  };
-  v.innerHTML = (sectionOf(view) === "channel" ? channelMenu() : "") + pages[view](d);
+  v.innerHTML = (PAGE === "channel" ? channelMenu() : "") + PAGES[view](d);
   drawCharts(d);
   if (view === "packaging") drawThumbStage();
 }
@@ -27,7 +25,7 @@ function renderMeView() {
 function channelMenu() {
   const on = view === "video" ? "videos" : view;
   return `<nav class="tabs subnav" aria-label="Channel">${Object.entries(CHANNEL_TABS).map(([k, label]) =>
-    `<a class="tab ${k === on ? "on" : ""}" href="#channel${k === "overview" ? "" : "/" + k}">${label}</a>`).join("")}</nav>`;
+    `<a class="tab ${k === on ? "on" : ""}" href="#${k}">${label}</a>`).join("")}</nav>`;
 }
 
 
@@ -51,20 +49,3 @@ $("meView").onchange = e => {
   if (e.target.matches("[data-me-sort]")) { meSort = e.target.value; renderMeView(); }
   if (e.target.matches("[data-me-auto]")) try { localStorage.setItem("meAutoRefresh", e.target.checked ? "1" : "0"); } catch {}
 };
-// Page-load refresh of My channel: on unless switched off (remembered in this browser)
-function autoRefreshMe() { try { return localStorage.getItem("meAutoRefresh") !== "0"; } catch { return true; } }
-$("stopJob").onclick = () => api("/api/stop", { method: "POST" });
-
-function startPoll() {
-  clearInterval(poll);
-  poll = setInterval(async () => {
-    await api("/api/state");
-    if (!appState.scout.running) { clearInterval(poll); loadMe(); toast(appState.scout.error ? `${appState.scout.message}: ${appState.scout.error}` : appState.scout.message, !!appState.scout.error); }
-  }, 1500);
-}
-
-function toast(msg, bad = false) {
-  const t = $("toast"); if (!msg) return;
-  t.textContent = (bad ? "⚠ " : "✓ ") + msg; t.classList.toggle("bad", bad); t.hidden = false;
-  clearTimeout(toast.t); toast.t = setTimeout(() => t.hidden = true, bad ? 8000 : 4000);
-}

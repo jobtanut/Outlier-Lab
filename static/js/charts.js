@@ -55,7 +55,7 @@ function barChart(el, o) {
     const b = o.items[+r.dataset.i], i = +r.dataset.i;
     r.onmousemove = e => showTip(`${b.tip || ""}<br>${o.lineName && o.line?.[i] != null ? `${esc(o.lineName)}: <b>${yf(o.line[i])}</b>` : ""}`, e.clientX, e.clientY);
     r.onmouseleave = hideTip;
-    if (b.href) r.onclick = () => { hideTip(); b.href.startsWith("#") ? location.hash = b.href.slice(1) : open(b.href, "_blank"); };
+    if (b.href) r.onclick = () => { hideTip(); b.href.startsWith("/") ? location.href = b.href : open(b.href, "_blank"); };
   });
 }
 
@@ -201,7 +201,7 @@ function drawQuadrant(d) {
     c.onmousemove = e => showTip(`<b>${esc(v.title)}</b><br>CTR ${v.ctr.toFixed(1)}% (median ${d.ctrBar.toFixed(1)}%) · retention ${Math.round(v.avd_pct)}% (similar length: ${Math.round(v.retBar)}%)<br>`
       + `${fmt(ev(v))} engaged views · ${fmt(v.impressions)} impressions<br><i>${DIAG[v.diag].label}</i>: ${DIAG[v.diag].tip}<br><small>Click to open this video</small>`, e.clientX, e.clientY);
     c.onmouseleave = hideTip;
-    c.onclick = () => { hideTip(); location.hash = "video/" + v.id; };
+    c.onclick = () => { hideTip(); location.href = vlink(v.id); };
   });
 }
 
