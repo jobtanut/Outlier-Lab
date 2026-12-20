@@ -35,12 +35,14 @@ def per_video_stats(end):
     return {r["video"]: r for r in rows}
 
 
-def reach_stats():
+def reach_stats(progress=lambda msg, frac=None: None):
     """Impressions and CTR per video. The Analytics API doesn't offer them, so they come from
     the Reporting API's daily 'channel_reach_basic_a1' files. The first refresh creates the
     report job; YouTube then publishes a file per day (first one within ~48 hours).
     Returns ({video_id: {"impressions", "clicks"}}, first_date, last_date, {date: [impressions, clicks]}),
-    or empty values before the first file exists."""
+    or empty values before the first file exists.
+    `progress` is called before each file: the files take a minute or more, and that call is
+    where a Stop takes effect."""
     jobs = ya.get(REPORTING + "/jobs").get("jobs", [])
     job = next((j for j in jobs if j["reportTypeId"] == REACH_REPORT), None)
     if not job:
@@ -54,7 +56,8 @@ def reach_stats():
         if day not in latest or rep["createTime"] > latest[day]["createTime"]:
             latest[day] = rep
     per_video, daily = {}, {}
-    for day, rep in latest.items():
+    for n, (day, rep) in enumerate(latest.items()):
+        progress(f"My channel: ctr (report file {n + 1} of {len(latest)})", n / len(latest))
         rows = list(csv.DictReader(io.StringIO(ya.download(rep["downloadUrl"]))))
         d = daily.setdefault(day, [0, 0])
         for r in rows:
@@ -156,7 +159,7 @@ def build(key, progress=lambda msg, frac=None: None, sections=SECTIONS, previous
             v["ctr"], v["impressions"] = old.get(v["id"], {}).get("ctr"), old.get(v["id"], {}).get("impressions")
 
     def ctr():
-        reach, out["ctr_from"], out["ctr_to"], out["reach_daily"] = reach_stats()
+        reach, out["ctr_from"], out["ctr_to"], out["reach_daily"] = reach_stats(step)
         for v in out.get("videos", []):
             r = reach.get(v["id"])
             v["impressions"] = round(r["impressions"]) if r else None
@@ -197,6 +200,8 @@ def build(key, progress=lambda msg, frac=None: None, sections=SECTIONS, previous
     todo = [n for n in SECTIONS if n in sections]
     for i, name in enumerate(todo):
         progress(f"My channel: {name.replace('_', ' ')}", i / len(todo))
+        # for slow sections: progress (and a chance to Stop) inside the section, within its slice of the bar
+        step = lambda msg, frac=0, i=i: progress(msg, (i + frac) / len(todo))
         try:
             fetchers[name]()
             errors.pop(name, None)
