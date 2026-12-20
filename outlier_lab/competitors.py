@@ -1,5 +1,6 @@
 """Competitor channels: public stats plus recent long-form uploads, each video scored
-against that channel's own average from the same period (the same maths the scout uses).
+against the median of that channel's earlier uploads (of.median_score), the same
+maths as your own score_public, so the Competitors pages compare like with like.
 
 Only public data is available for other channels: views, upload dates and lengths.
 No CTR, retention or subscriber numbers per video."""
@@ -16,7 +17,8 @@ def channel_report(channel_id, key):
     _, subs, videos = of.channel_videos(channel_id, key, need_before=since)
 
     longform = [v for v in videos if v["seconds"] > of.SHORTS_MAX_SECONDS]
-    of.score_videos(longform, longform)
+    for v in longform:
+        v["score"], v["baseline"], v["baseline_n"] = of.median_score(v, longform)
     recent = sorted((v for v in longform if v["published_at"] >= since),
                     key=lambda v: v["published_at"], reverse=True)
     shorts_recent = sum(1 for v in videos if v["seconds"] <= of.SHORTS_MAX_SECONDS and v["published_at"] >= since)

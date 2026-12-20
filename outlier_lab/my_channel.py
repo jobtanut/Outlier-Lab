@@ -76,19 +76,18 @@ ev = lambda v: v.get("engaged_views") or v["views"]
 
 
 def score_own(longform):
-    """Score = engaged views ÷ the MEDIAN engaged views of your earlier videos (the scout's window
-    rules). Median, not mean, because one 300K+ hit drags a channel average far up."""
-    when = lambda w: datetime.fromisoformat(w["published_at"])
+    """score = engaged views ÷ the median engaged views of your earlier videos
+    (of.median_score, the scout's window rules).
+    score_public = the same on plain views: the only number competitors have, so the
+    Competitors pages compare you on this one."""
     for v in longform:
-        earlier = sorted((w for w in longform if w["published_at"] < v["published_at"] and w["age_days"] >= of.MIN_AGE_DAYS),
-                         key=when, reverse=True)
-        in_window = [w for w in earlier if (when(v) - when(w)).days <= of.WINDOW_DAYS][:of.BASELINE_SIZE]
-        pool = in_window if len(in_window) >= of.MIN_BASELINE else earlier[:of.BASELINE_SIZE]
+        v["score_public"], _, _ = of.median_score(v, longform)
         # No engaged views yet (Analytics lags a day or two): leave it unscored rather than
         # judge plain views, which run about 2x high since the change
-        v["baseline"] = statistics.median(ev(w) for w in pool) if pool and v.get("engaged_views") else 0
-        v["baseline_n"] = len(pool)
-        v["score"] = v["engaged_views"] / v["baseline"] if v["baseline"] else 0
+        if v.get("engaged_views"):
+            v["score"], v["baseline"], v["baseline_n"] = of.median_score(v, longform, ev)
+        else:
+            v["score"], v["baseline"], v["baseline_n"] = 0, 0, len(of.baseline_pool(v, longform))
 
 
 def my_videos(channel_id, key, end):

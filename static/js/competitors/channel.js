@@ -16,7 +16,7 @@ function competitorPageHTML() {
   if (!c) return back + `<p class="hint">Loading channel…</p>`;
   if (c.error) return back + `<p class="hint">Not available: ${esc(c.error)}</p>`;
 
-  const them = channelSummary(c.videos, c.subscribers), you = channelSummary(myChannel.videos, myChannel.subscribers);
+  const them = channelSummary(c.videos, c.subscribers), you = channelSummary(myPublicVideos(), myChannel.subscribers);
   const vids = [...c.videos].sort(compSort === "score" ? (a, b) => b.score - a.score : byNewest);
   const vs = (a, b, f = v => v.toFixed(1)) => a == null || b == null ? "" : `you: ${f(b)}`;
   return `${back}
@@ -31,7 +31,7 @@ function competitorPageHTML() {
     ${tile("Median score", them.medianScore ? them.medianScore.toFixed(2) + "×" : "–", null, true, vs(them.medianScore, you.medianScore, v => v.toFixed(2) + "×"), "t-deep")}
     ${tile("2×+ videos, 120 days", them.outliers, null, true, `you: ${you.outliers}`, "t-sky")}
   </div>
-  <div class="box"><div class="box-h"><h2>Every upload, last ${RECENT_DAYS_LABEL}</h2><small>bar = views · dashed line = their average at the time · gold = 2×+ · click to watch</small></div>
+  <div class="box"><div class="box-h"><h2>Every upload, last ${RECENT_DAYS_LABEL}</h2><small>bar = views · dashed line = their median at the time · gold = 2×+ · click to watch</small></div>
     <div class="chart" id="compChart"></div></div>
   <div class="row r-split">
     <div class="box"><div class="box-h"><h2>Recent videos</h2><span class="spacer"></span>
@@ -49,9 +49,9 @@ function drawCompetitorChart() {
   const c = openCompetitor(); if (!c || c.error) return;
   const vids = [...c.videos].sort((a, b) => -byNewest(a, b));
   barChart($("compChart"), {
-    label: `${c.title}: views per upload`, H: 220, lineName: "Their average then",
+    label: `${c.title}: views per upload`, H: 220, lineName: "Their median then",
     items: vids.map(v => ({ value: v.views, cls: ageDays(v) < MIN_SCORE_AGE ? "lo" : v.score >= 2 ? "hi" : "",
-      tip: `<b>${esc(v.title)}</b><br>${shortDate(v.published_at.slice(0, 10))} · ${fmt(v.views)} views · ${ageDays(v) < MIN_SCORE_AGE ? "too new to judge" : v.score.toFixed(1) + "× their average"}`,
+      tip: `<b>${esc(v.title)}</b><br>${shortDate(v.published_at.slice(0, 10))} · ${fmt(v.views)} views · ${ageDays(v) < MIN_SCORE_AGE ? "too new to judge" : v.score.toFixed(1) + "× their median"}`,
       href: `https://www.youtube.com/watch?v=${v.id}` })),
     line: vids.map(v => v.baseline || null),
     xFmt: i => shortDate(vids[i].published_at.slice(0, 10)),

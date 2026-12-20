@@ -125,16 +125,22 @@ def parse_video(v):
     }
 
 
-def baseline_for(v, longform):
-    """(average views, n) from the channel's long-form videos published before v,
-    within WINDOW_DAYS if enough are there, else the nearest ones before it."""
+def baseline_pool(v, longform):
+    """The channel's long-form videos published before v that make its baseline:
+    those within WINDOW_DAYS if enough are there, else the nearest ones before it."""
     pub = datetime.fromisoformat(v["published_at"])
     earlier = sorted((w for w in longform if w["published_at"] < v["published_at"]
                       and w["age_days"] >= MIN_AGE_DAYS),
                      key=lambda w: w["published_at"], reverse=True)
     in_window = [w for w in earlier
                  if (pub - datetime.fromisoformat(w["published_at"])).days <= WINDOW_DAYS][:BASELINE_SIZE]
-    pool = in_window if len(in_window) >= MIN_BASELINE else earlier[:BASELINE_SIZE]
+    return in_window if len(in_window) >= MIN_BASELINE else earlier[:BASELINE_SIZE]
+
+
+def baseline_for(v, longform):
+    """(average views, n) of v's baseline pool. The scout's pass bars (3x/5x/10x) were
+    set against this average, so the scout keeps it."""
+    pool = baseline_pool(v, longform)
     return (statistics.mean(w["views"] for w in pool), len(pool)) if pool else (0, 0)
 
 
@@ -143,6 +149,15 @@ def score_videos(videos, longform):
         v["baseline"], v["baseline_n"] = baseline_for(v, longform)
         # Unrounded on purpose: the pass bar is strict (9.996x does not pass 10x)
         v["score"] = v["views"] / v["baseline"] if v["baseline"] else 0
+
+
+def median_score(v, longform, views=lambda w: w["views"]):
+    """(score, baseline, n): views(v) / the MEDIAN views of v's baseline pool.
+    Used wherever channels are compared with each other (your channel, competitors):
+    the median ignores the one 300K hit that drags an average far up."""
+    pool = baseline_pool(v, longform)
+    base = statistics.median(views(w) for w in pool) if pool else 0
+    return (views(v) / base if base else 0), base, len(pool)
 
 
 def score_channel(channel_id, key, lookback, extra=()):

@@ -183,12 +183,14 @@ function drawQuadrant(d) {
   const xMax = Math.max(2, Math.ceil(Math.max(...d.ok.map(v => v.retRel)) * 4) / 4), yMax = niceMax(Math.max(...d.ok.map(v => v.ctr)) * 1.05);
   const x = v => L + (W - L - R) * v / xMax, y = v => T + (H - T - B) * (1 - v / yMax);
   const corner = (cx, cy, anchor, text) => `<text class="qlabel" x="${cx}" y="${cy}" text-anchor="${anchor}">${text}</text>`;
-  const dots = d.ok.map((v, i) => `<circle class="qdot" data-i="${i}" cx="${x(v.retRel)}" cy="${y(v.ctr)}" r="5"/>`).join("");
+  const dots = d.ok.map((v, i) => `<circle class="qdot${v.diag === "inline" ? " inline" : ""}" data-i="${i}" cx="${x(v.retRel)}" cy="${y(v.ctr)}" r="5"/>`).join("");
   el.innerHTML = `<svg width="${W}" height="${H}" role="img" aria-label="CTR against retention for each video">
     ${yTicks(yMax, y, L, W - R, n => n.toFixed(n < 10 && n % 1 ? 1 : 0) + "%")}
     ${[0, 1, xMax].map(t => `<text class="axis" x="${x(t)}" y="${H - 14}" text-anchor="middle">${t}×</text>`).join("")}
     <text class="axis" x="${W - R}" y="${H - 2}" text-anchor="end">retention vs your videos of similar length →</text>
     <text class="axis" x="${L}" y="${T - 2}">CTR ↑</text>
+    <rect class="noise-band" x="${x(1 - NOISE)}" y="${T}" width="${x(1) - x(1 - NOISE)}" height="${H - T - B}"/>
+    <rect class="noise-band" x="${L}" y="${y(d.ctrBar)}" width="${W - L - R}" height="${y(d.ctrBar * (1 - NOISE)) - y(d.ctrBar)}"/>
     <line class="median" x1="${x(1)}" x2="${x(1)}" y1="${T}" y2="${H - B}"/>
     <line class="median" x1="${L}" x2="${W - R}" y1="${y(d.ctrBar)}" y2="${y(d.ctrBar)}"/>
     ${corner(W - R - 4, T + 14, "end", "Winners")}${corner(W - R - 4, H - B - 6, "end", "Re-package")}

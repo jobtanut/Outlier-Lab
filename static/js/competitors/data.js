@@ -36,6 +36,10 @@ function allCompetitorVideos(data) {
   return data.channels.flatMap(c => c.videos.map(v => ({ ...v, channel: c.title, channel_id: c.id })));
 }
 
+// Your videos scored the way competitors are: plain views ÷ the median of your earlier
+// uploads (score_public). Your usual score uses engaged views, which they don't have.
+const myPublicVideos = () => (myChannel.videos || []).map(v => ({ ...v, score: v.score_public ?? 0 }));
+
 // ---------- summary numbers for one channel (theirs, or yours from myChannel) ----------
 function channelSummary(videos, subscribers) {
   const judged = [...videos].filter(v => ageDays(v) >= MIN_SCORE_AGE).sort(byNewest).slice(0, 10);
@@ -56,7 +60,7 @@ function channelSummary(videos, subscribers) {
 function scoreBadge(v) {
   if (ageDays(v) < MIN_SCORE_AGE) return `<span class="badge" title="Under ${MIN_SCORE_AGE} days old: too early to judge">new</span>`;
   const mixed = mixedBaseline(v) ? " · ⚠ after YouTube's 24 Aug view-count change, so this likely runs high" : "";
-  return `<span class="badge ${tier(v.score) || (v.score >= 2 ? "lift" : "")}" title="${fmt(v.views)} views ÷ ${fmt(v.baseline)} channel avg at the time${mixed}">${mixed ? "≈" : ""}${v.score.toFixed(1)}×</span>`;
+  return `<span class="badge ${tier(v.score) || (v.score >= 2 ? "lift" : "")}" title="${fmt(v.views)} views ÷ ${fmt(v.baseline)} median of the channel's earlier uploads${mixed}">${mixed ? "≈" : ""}${v.score.toFixed(1)}×</span>`;
 }
 
 function compVideoList(videos, showChannel = true) {

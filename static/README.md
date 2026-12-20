@@ -55,6 +55,8 @@ Everything counts **engaged views** (`ev(x)` in `channel/data.js`). Plain views 
 - **Watch minutes per 1,000 impressions**: CTR × AVD minutes × 10 (`watchPer1k`).
 - **The chain** (`chainHTML` in `channel/widgets.js`): impressions → CTR → AVD → net subs per 1K engaged views, last 28 days against the 28 before, with the link that fell furthest marked.
 - Scout and competitor scores on videos published after 24 Aug 2026 carry a ≈ until 20 Feb 2027, because their baselines mix both view counts.
+- Competitor scores and your row on the Competitors pages use the same maths: plain views ÷ the median of that channel's earlier uploads (`of.median_score`; yours is `score_public`). Plain views because that's all public data offers. The scout alone keeps the mean, since its 3×/5×/10× pass bars were set against it.
+- Noise band (`NOISE` in `channel/data.js`): a video is only flagged for CTR or retention when it misses your own bar by more than 10% (for CTR, or two standard errors at its impressions if wider). Anything inside the band is "In line".
 
 ## CSS
 

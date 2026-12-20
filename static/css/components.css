@@ -90,4 +90,7 @@
 .pill.diag-repackage { background: var(--highlight); color: var(--on-highlight); }
 .pill.diag-hook { background: var(--accent-soft); color: var(--accent-ink); }
 .pill.diag-low { background: var(--surface-2); color: var(--muted); }
+.pill.diag-inline { background: transparent; color: var(--muted); border: 1px solid var(--border); }
+.chart .noise-band { fill: var(--muted); opacity: .12; }
+.chart .qdot.inline { fill: var(--muted); }
 @media (max-width: 900px) { .kpis.five { grid-template-columns: repeat(2, minmax(0, 1fr)); } .dash2 { grid-template-columns: minmax(0, 1fr); } }

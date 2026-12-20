@@ -45,7 +45,8 @@ const DIAG = {
   winner:    { label: "Winner", tip: "Clicks and holds above your own medians: make more like this" },
   repackage: { label: "Re-package", tip: "Holds better than your videos of similar length, but CTR is under your median: new thumbnail/title" },
   hook:      { label: "Fix the hook", tip: "CTR above your median, but it holds worse than your videos of similar length: tighten the opening" },
-  low:       { label: "Low priority", tip: "Under your CTR median and under the retention of your videos of similar length" },
+  low:       { label: "Low priority", tip: "Clearly under your CTR median and the retention of your videos of similar length" },
+  inline:    { label: "In line", tip: "Close enough to your medians that the gap could be chance: nothing to fix" },
 };
 const median = a => { const s = [...a].sort((x, y) => x - y); return s.length ? (s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2) : 0; };
 
@@ -113,14 +114,32 @@ function diagnose() {
     x.retBar = retBarFor(x);
     x.retRel = x.avd_pct != null && x.retBar ? x.avd_pct / x.retBar : null;   // 1.0 = as good as similar-length videos
     const judged = ok.includes(x);
-    x.diag = !judged ? null : x.ctr >= ctrBar ? (x.retRel >= 1 ? "winner" : "hook") : (x.retRel >= 1 ? "repackage" : "low");
+    x.diag = !judged ? null : quadrantOf(x, ctrBar);
     x.topic = topicOf(x.title);
   }
   myChannel.ctrBar = ctrBar;
   return { ok, ctrBar };
 }
-const lowCtr = x => ctrOk(x) != null && myChannel.ctrBar != null && x.ctr < myChannel.ctrBar;
-const lowRet = x => x.retRel != null && x.retRel < 1;
+// ---------- noise: a gap only counts once it's bigger than chance ----------
+// Retention within 10% of your similar-length videos (33% vs 35%) is noise.
+// CTR: 10% of your median, or two standard errors at this video's impressions if wider
+// (a CTR on 2K impressions wobbles far more than one on 50K).
+const NOISE = 0.10;
+const ctrBand = (x, bar) => Math.max(bar * NOISE, 2 * 100 * Math.sqrt((bar / 100) * (1 - bar / 100) / Math.max(1, x.impressions || 1)));
+const ctrMiss = (x, bar = myChannel.ctrBar) => ctrOk(x) != null && bar != null && x.ctr < bar - ctrBand(x, bar);
+const retMiss = x => x.retRel != null && x.retRel < 1 - NOISE;
+const lowCtr = x => ctrMiss(x);
+const lowRet = x => retMiss(x);
+
+// Winner = at or above both medians. A clear miss on one side names the fix;
+// anything else sits in the noise band around the medians: "In line"
+function quadrantOf(x, bar) {
+  const c = ctrMiss(x, bar), r = retMiss(x);
+  if (c && r) return "low";
+  if (c) return "repackage";
+  if (r) return "hook";
+  return x.ctr >= bar && x.retRel >= 1 ? "winner" : "inline";
+}
 // Per-video CTR only covers the days the reach report has files for; retention is lifetime
 const ctrSince = () => myChannel.ctr_from ? `since ${shortDate(myChannel.ctr_from)}` : "";
 

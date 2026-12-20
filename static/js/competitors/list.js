@@ -32,7 +32,7 @@ function competitorsHTML() {
 
 // One row per channel, you first. Bars show each column against the best in it.
 function compareTable(data) {
-  const rows = [{ you: true, id: "", title: myChannel.title, avatar: youtube?.avatar, subscribers: myChannel.subscribers, s: channelSummary(myChannel.videos, myChannel.subscribers) },
+  const rows = [{ you: true, id: "", title: myChannel.title, avatar: youtube?.avatar, subscribers: myChannel.subscribers, s: channelSummary(myPublicVideos(), myChannel.subscribers) },
     ...data.channels.map(c => ({ ...c, s: channelSummary(c.videos, c.subscribers) }))];
   const cols = [
     ["Subscribers", r => r.subscribers, fmt],
