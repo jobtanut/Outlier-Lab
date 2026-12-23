@@ -128,11 +128,13 @@ function card(s, i) {
   return `<article class="card ${i === sel ? "sel" : ""}" data-id="${s.video_id}" data-i="${i}">
     <a class="thumb" href="${s.url}" target="_blank" rel="noopener">
       <img loading="lazy" src="https://i.ytimg.com/vi/${s.video_id}/mqdefault.jpg" alt="">
-      <span class="score ${tier(s.score)}" title="${scoreMath(s)}${mixedBaseline(s) ? " · ⚠ published after YouTube's 24 Aug view-count change: this score likely runs high" : ""}">${mixedBaseline(s) ? "≈" : ""}${s.score.toFixed(2)}×<small>bar ${s.min_score}×</small></span>
       <span class="dur">${dur(s.seconds)}</span>
     </a>
     <div class="body">
-      <h3 class="title"><a href="${s.url}" target="_blank" rel="noopener">${esc(s.title)}</a></h3>
+      <div class="title-row">
+        <h3 class="title"><a href="${s.url}" target="_blank" rel="noopener">${esc(s.title)}</a></h3>
+        <span class="score ${tier(s.score)}" title="${scoreMath(s)}${mixedBaseline(s) ? " · ⚠ published after YouTube's 24 Aug view-count change: this score likely runs high" : ""}">${mixedBaseline(s) ? "≈" : ""}${s.score.toFixed(2)}×<small>bar ${s.min_score}×</small></span>
+      </div>
       <div class="meta">
         <span><b>${esc(s.channel)}</b></span>
         ${subsPill(s.subscribers)}
