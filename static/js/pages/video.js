@@ -22,7 +22,7 @@ const dayN = (v, n) => { if (ageDays(v) < n) return null; const c = cumulative(v
 const METRICS = [
   // The chain: reach → click → hold → convert. All views are engaged views.
   { k: "impr", label: "Impressions", f: x => x.impressions, show: fmt },
-  { k: "ctr", label: "Thumbnail CTR", f: ctrOk, show: n => n.toFixed(1) + "%" },
+  { k: "ctr", label: "Thumbnail CTR", f: ctrOk, show: n => n.toFixed(1) + "%", level: ctrLevel },
   { k: "hold", label: "Still watching at 30 s", f: hold30, show: n => Math.round(n) + "%" },
   { k: "ret", label: "Retention", f: x => x.avd_pct, show: n => Math.round(n) + "%" },
   { k: "wpm", label: "Watch min per 1K impressions", f: watchPer1k, show: n => Math.round(n) },
@@ -37,7 +37,7 @@ function compareTile(m, x, nb, topic) {
   const r = v != null && nm ? v / nm : null;
   const cls = r == null ? "" : r >= 1.1 ? "t-sky" : r <= 0.9 ? "t-gold" : "";
   return tile(m.label, v != null ? m.show(v) : "–", r != null ? (r - 1) * 100 : null, true,
-    `around it ${nm != null ? m.show(nm) : "–"}${topic.length ? ` · topic ${tm != null ? m.show(tm) : "–"}` : ""}`, cls);
+    `${m.level && v != null ? m.level(v)[0] + " · " : ""}around it ${nm != null ? m.show(nm) : "–"}${topic.length ? ` · topic ${tm != null ? m.show(tm) : "–"}` : ""}`, cls);
 }
 
 function verdict(x, nb, topic) {

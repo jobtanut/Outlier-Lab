@@ -136,6 +136,16 @@ function diagnose() {
   myChannel.ctrBar = ctrBar;
   return { ok, ctrBar };
 }
+// ---------- CTR benchmark (Job's bars): 5% OK · 10% Great · 15%+ Excellent ----------
+// How good a CTR is. Which video to fix first still goes by your own median (quadrantOf).
+const CTR_BENCHMARK = "5% OK · 10% great · 15%+ excellent";
+function ctrLevel(v) {
+  if (v == null) return ["–", ""];
+  const shown = +v.toFixed(1);   // grade the number on screen, so "5.0%" is never Low
+  return shown >= 15 ? ["Excellent", "good"] : shown >= 10 ? ["Great", "good"] : shown >= 5 ? ["OK", "ok"] : ["Low", "weak"];
+}
+const ctrScore = v => v == null ? null : lerp(v, [[2, 0], [5, 45], [10, 70], [15, 100]]);   // lines up with status(): OK from 45, good from 70
+
 // ---------- noise: a gap only counts once it's bigger than chance ----------
 // Retention within 10% of your similar-length videos (33% vs 35%) is noise.
 // CTR: 10% of your median, or two standard errors at this video's impressions if wider
@@ -190,6 +200,6 @@ function renderPulse() {
     ${tile("Avg view duration", mmss(c.averageViewDuration), pctDelta(c.averageViewDuration, q.averageViewDuration), true, "", "t-gold")}
     ${tile("Net subscribers", (net >= 0 ? "+" : "") + fmt(net), pctDelta(net, netPrev), true, `+${fmt(c.subscribersGained)} / −${fmt(c.subscribersLost)}`, "t-deep")}
     ${tile("Thumbnail CTR", ctr.cur != null ? ctr.cur.toFixed(1) + "%" : "–", ctr.prev != null ? pctDelta(ctr.cur, ctr.prev) : null, true,
-      ctr.from ? `${shortDate(ctr.from)} – ${shortDate(ctr.to)}` : "waiting for reports", "t-sky")}
+      ctr.from ? `${ctrLevel(ctr.cur)[0]} · ${shortDate(ctr.from)} – ${shortDate(ctr.to)}` : "waiting for reports", "t-sky")}
   </div>`;
 }

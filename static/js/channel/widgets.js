@@ -6,7 +6,7 @@ function videoTable(vids, cur, compact = false) {
     ${vids.map(x => `<a class="vrow clickable ${x.id === cur ? "open" : ""}" href="${vlink(x.id)}">
       <img loading="lazy" src="https://i.ytimg.com/vi/${x.id}/mqdefault.jpg" alt="">
       <span><span class="vt">${esc(x.title)}</span><span class="vsub">${x.published} · ${dur(x.seconds)}${x.topic ? " · " + x.topic : ""}</span></span>
-      <span class="num big ${lowCtr(x) ? "low" : ""}" title="${x.impressions ? fmt(x.impressions) + " impressions " + ctrSince() : "No impressions in the report window"}${lowCtr(x) ? ` · below your ${myChannel.ctrBar.toFixed(1)}% median` : ""}">${x.ctr != null ? (lowCtr(x) ? "↓ " : "") + x.ctr.toFixed(1) + "%" : "–"}</span>
+      <span class="num big ${lowCtr(x) ? "low" : ""}" title="${x.impressions ? fmt(x.impressions) + " impressions " + ctrSince() + (ctrOk(x) != null ? ` · ${ctrLevel(x.ctr)[0]} (${CTR_BENCHMARK})` : "") : "No impressions in the report window"}${lowCtr(x) ? ` · below your ${myChannel.ctrBar.toFixed(1)}% median` : ""}">${x.ctr != null ? (lowCtr(x) ? "↓ " : "") + x.ctr.toFixed(1) + "%" : "–"}</span>
       <span class="num big ${lowRet(x) ? "low" : ""}" title="${x.retBar ? `Your videos of similar length: ${Math.round(x.retBar)}%` : ""}">${x.avd_pct != null ? (lowRet(x) ? "↓ " : "") + Math.round(x.avd_pct) + "%" : "–"}<small> · ${mmss(x.avd)}</small></span>
       <span class="num opt" title="${fmt(x.views)} plain views">${fmt(ev(x))}</span>
       <span class="num opt"><span class="badge ${tier(x.score) || (x.score >= 2 ? "lift" : "")}"

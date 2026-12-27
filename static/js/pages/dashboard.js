@@ -11,10 +11,10 @@ function health() {
   const net = (c.subscribersGained || 0) - (c.subscribersLost || 0), conv = views(c) ? net / views(c) * 1000 : null;
   comps.push({ key: "growth", label: "Sub growth", w: .2, score: conv == null ? null : lerp(conv, [[0, 0], [5, 30], [10, 55], [15, 75], [25, 100]]),
     value: conv == null ? "–" : conv.toFixed(1) + " / 1K", note: `net subscribers per 1K engaged views, last ${days} days` });
-  // Packaging and retention are judged against your own medians, not fixed lines
-  const ctr = ctrWindows(days).cur, ctrRel = ctr != null && myChannel.ctrBar ? ctr / myChannel.ctrBar : null;
-  comps.push({ key: "ctr", label: "Packaging", w: .2, score: ctrRel == null ? null : lerp(ctrRel, [[0.6, 0], [0.85, 40], [1, 60], [1.25, 100]]),
-    value: ctr == null ? "–" : ctr.toFixed(1) + "% CTR", note: `last ${days} days vs your ${myChannel.ctrBar?.toFixed(1)}% median per video` });
+  // Packaging is judged on the fixed CTR benchmark, retention against your own videos
+  const ctr = ctrWindows(days).cur;
+  comps.push({ key: "ctr", label: "Packaging", w: .2, score: ctrScore(ctr), status: ctrLevel(ctr),
+    value: ctr == null ? "–" : ctr.toFixed(1) + "% CTR", note: `last ${days} days · ${CTR_BENCHMARK} · your median video ${myChannel.ctrBar?.toFixed(1) ?? "–"}%` });
   const recentRet = recent.filter(x => x.retRel != null), retRel = recentRet.length ? median(recentRet.map(x => x.retRel)) : null;
   comps.push({ key: "retention", label: "Retention", w: .2, score: retRel == null ? null : lerp(retRel, [[0.7, 0], [0.9, 40], [1, 60], [1.2, 100]]),
     value: retRel == null ? "–" : retRel.toFixed(2) + "×", note: "last 5 uploads vs your videos of similar length (1.00× = same)" });
@@ -31,10 +31,10 @@ function healthCard(h) {
     <div><div class="hl-score">${h.total ?? "–"}<small>/100</small></div>
       <div class="hl-label">Channel health · <span class="st ${cls}">${lab}</span></div></div>
     <div class="hl-comps">${h.comps.map(c => {
-      const k = status(c.score)[1];
+      const [word, k] = c.status || status(c.score);
       return `<div class="hl-row"><span class="hl-name">${c.label}</span>
         <span class="hl-track"><i class="${k}" style="width:${c.score == null ? 0 : Math.max(3, c.score)}%"></i></span>
-        <span class="hl-val">${c.value}</span></div><div class="hl-note"><b class="st ${k}">${status(c.score)[0]}</b> · ${esc(c.note)}</div>`;
+        <span class="hl-val">${c.value}</span></div><div class="hl-note"><b class="st ${k}">${word}</b> · ${esc(c.note)}</div>`;
     }).join("")}</div></div>`;
 }
 
