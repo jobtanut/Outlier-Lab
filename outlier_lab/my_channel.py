@@ -35,14 +35,17 @@ def per_video_stats(end):
     return {r["video"]: r for r in rows}
 
 
-def reach_stats(progress=lambda msg, frac=None: None):
+def reach_stats(progress=lambda msg, frac=None: None, saved=None):
     """Impressions and CTR per video. The Analytics API doesn't offer them, so they come from
     the Reporting API's daily 'channel_reach_basic_a1' files. The first refresh creates the
     report job; YouTube then publishes a file per day (first one within ~48 hours).
     Returns ({video_id: {"impressions", "clicks"}}, first_date, last_date, {date: [impressions, clicks]}),
     or empty values before the first file exists.
-    `progress` is called before each file: the files take a minute or more, and that call is
-    where a Stop takes effect."""
+    `saved` ({date: {"created", "videos": {video_id: [impressions, clicks]}}}) holds the days already
+    downloaded. It's filled in as files arrive, so only new or re-issued days are fetched (~3 s each),
+    and days stay counted after YouTube deletes their file.
+    `progress` is called before each download, which is where a Stop takes effect."""
+    saved = {} if saved is None else saved
     jobs = ya.get(REPORTING + "/jobs").get("jobs", [])
     job = next((j for j in jobs if j["reportTypeId"] == REACH_REPORT), None)
     if not job:
@@ -55,15 +58,21 @@ def reach_stats(progress=lambda msg, frac=None: None):
         day = rep["startTime"][:10]
         if day not in latest or rep["createTime"] > latest[day]["createTime"]:
             latest[day] = rep
-    per_video, daily = {}, {}
-    for n, (day, rep) in enumerate(latest.items()):
-        progress(f"My channel: ctr (report file {n + 1} of {len(latest)})", n / len(latest))
-        rows = list(csv.DictReader(io.StringIO(ya.download(rep["downloadUrl"]))))
-        d = daily.setdefault(day, [0, 0])
-        for r in rows:
+    new = [(day, rep) for day, rep in sorted(latest.items()) if saved.get(day, {}).get("created") != rep["createTime"]]
+    for n, (day, rep) in enumerate(new):
+        progress(f"My channel: ctr (report file {n + 1} of {len(new)})", n / len(new))
+        videos = {}
+        for r in csv.DictReader(io.StringIO(ya.download(rep["downloadUrl"]))):
             impressions = float(r.get("video_thumbnail_impressions") or 0)
-            clicks = impressions * float(r.get("video_thumbnail_impressions_ctr") or 0)  # ctr is a ratio
-            v = per_video.setdefault(r["video_id"], {"impressions": 0, "clicks": 0})
+            v = videos.setdefault(r["video_id"], [0, 0])
+            v[0] += impressions
+            v[1] += impressions * float(r.get("video_thumbnail_impressions_ctr") or 0)  # ctr is a ratio
+        saved[day] = {"created": rep["createTime"], "videos": videos}
+    per_video, daily = {}, {}
+    for day in sorted(saved):
+        d = daily.setdefault(day, [0, 0])
+        for vid, (impressions, clicks) in saved[day]["videos"].items():
+            v = per_video.setdefault(vid, {"impressions": 0, "clicks": 0})
             v["impressions"] += impressions
             v["clicks"] += clicks
             d[0] += impressions
@@ -135,16 +144,25 @@ def suggested_from(start, end, key):
 # Sections refresh independently (each has its own button on the board); a browser reload
 # refreshes them all. Order matters: "videos" rebuilds the list that "ctr" fills in.
 SECTIONS = ("pulse", "trend", "videos", "ctr", "search_terms", "traffic", "suggested_from", "audience")
-# Rough relative time per section, for the progress bar. "ctr" downloads one report file per
-# day of history (~3 s each), so it is nearly the whole job; the rest take a second or few
-SECTION_WEIGHT = {"ctr": 60, "videos": 3, "suggested_from": 2}
+# Rough relative time per section, for the progress bar (the others count as 1).
+# "ctr" is worked out per run: about 1 for each day of report files still to download
+SECTION_WEIGHT = {"videos": 3, "suggested_from": 2}
+
+
+def ctr_weight(saved):
+    if not saved:
+        return 60  # the first refresh downloads every file YouTube still has
+    return max(1, min(60, (date.today() - date.fromisoformat(max(saved))).days))
+
+
 PULSE_DAYS = 28    # Pulse compares the last 28 days with the 28 before
 TREND_DAYS = 90
 PULSE_METRICS = "views,engagedViews,estimatedMinutesWatched,averageViewDuration,subscribersGained,subscribersLost"
 
 
-def build(key, progress=lambda msg, frac=None: None, sections=SECTIONS, previous=None):
-    """Refresh `sections`, keeping everything else from `previous` (the last saved copy)."""
+def build(key, progress=lambda msg, frac=None: None, sections=SECTIONS, previous=None, reach_saved=None):
+    """Refresh `sections`, keeping everything else from `previous` (the last saved copy).
+    `reach_saved`: the CTR days already downloaded, added to in place (see reach_stats)."""
     end_d = date.today() - timedelta(days=1)  # Analytics lags about a day
     end = end_d.isoformat()
     p_start = (end_d - timedelta(days=PROFILE_DAYS - 1)).isoformat()
@@ -162,7 +180,7 @@ def build(key, progress=lambda msg, frac=None: None, sections=SECTIONS, previous
             v["ctr"], v["impressions"] = old.get(v["id"], {}).get("ctr"), old.get(v["id"], {}).get("impressions")
 
     def ctr():
-        reach, out["ctr_from"], out["ctr_to"], out["reach_daily"] = reach_stats(step)
+        reach, out["ctr_from"], out["ctr_to"], out["reach_daily"] = reach_stats(step, reach_saved)
         for v in out.get("videos", []):
             r = reach.get(v["id"])
             v["impressions"] = round(r["impressions"]) if r else None
@@ -201,9 +219,10 @@ def build(key, progress=lambda msg, frac=None: None, sections=SECTIONS, previous
     }
     # One section failing (e.g. too little data) shouldn't sink the rest
     todo = [n for n in SECTIONS if n in sections]
-    total, done = sum(SECTION_WEIGHT.get(n, 1) for n in todo), 0
+    weights = {**SECTION_WEIGHT, "ctr": ctr_weight(reach_saved)}
+    total, done = sum(weights.get(n, 1) for n in todo), 0
     for name in todo:
-        weight = SECTION_WEIGHT.get(name, 1)
+        weight = weights.get(name, 1)
         progress(f"My channel: {name.replace('_', ' ')}", done / total)
         # for slow sections: progress (and a chance to Stop) inside the section, within its slice of the bar
         step = lambda msg, frac=0, done=done, weight=weight: progress(msg, (done + weight * frac) / total)

@@ -433,7 +433,17 @@ def refresh_my_channel(progress, sections=my_channel.SECTIONS):
     """Refresh some or all My channel sections, merged into the saved copy."""
     with db() as conn:
         row = conn.execute("SELECT value FROM kv WHERE key='my_channel'").fetchone()
-    data = my_channel.build(of.load_key(), progress, sections, json.loads(row[0]) if row else None)
+        reach = conn.execute("SELECT value FROM kv WHERE key='reach_days'").fetchone()
+    reach = json.loads(reach[0]) if reach else {}  # CTR days already downloaded
+    before = {day: d["created"] for day, d in reach.items()}
+    try:
+        data = my_channel.build(of.load_key(), progress, sections, json.loads(row[0]) if row else None, reach)
+    finally:  # also after a Stop, so the next refresh carries on from there
+        if {day: d["created"] for day, d in reach.items()} != before:
+            with write_lock, db() as conn:
+                conn.execute("INSERT INTO kv (key, value, updated) VALUES ('reach_days', ?, ?)"
+                             " ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated=excluded.updated",
+                             (json.dumps(reach), now_iso()))
     with write_lock, db() as conn:
         conn.execute("INSERT INTO kv (key, value, updated) VALUES ('my_channel', ?, ?)"
                      " ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated=excluded.updated",
