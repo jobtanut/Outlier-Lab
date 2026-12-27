@@ -23,7 +23,7 @@ No build step. Each sidebar section is its own HTML page that loads only the CSS
 
 Pages pull the parts they all share with `<!--#include name-->`; the server fills these in when it serves the page (`page_html()` in `server.py`). Edit the sidebar once, in `html/elements/sidebar.html`.
 
-- `head.html`: meta tags, fonts, `base.css` and `components.css`. A page's own CSS goes right after it, then `styles.html` (shell, pages, sections, profile, polish).
+- `head.html`: meta tags, fonts, `base.css` and `components.css`. Anything used by more than one page (links, pills, the progress bar) belongs in `components.css`, never in a page's own CSS. A page's own CSS goes right after it, then `styles.html` (shell, pages, sections, profile, polish).
 - `sidebar.html`, `profile-button.html`, `jobrow.html` (the progress bar with Stop), `overlays.html` (chart tooltip, profile menu, toast).
 - `scripts-first.html` (`core.js`, `channel/data.js`) and `scripts-last.html` (`profile.js`, `shell.js`).
 

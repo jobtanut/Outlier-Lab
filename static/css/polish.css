@@ -19,6 +19,7 @@
 .profile-btn:active, .pm-item:active, .seg button:active, .icon-btn:active { transform: translateY(1px) scale(.98); }
 .pill-btn:active { filter: brightness(.94); }
 .btn:disabled, .rbtn:disabled { opacity: .5; cursor: not-allowed; }
+.rbtn.busy:disabled { opacity: 1; cursor: default; }
 .topic { transition: border-color .15s, transform .1s; } .topic:hover { border-color: color-mix(in srgb, var(--accent-ink) 40%, transparent); }
 .rbtn { padding: 4px 8px; }
 .hl-note .st { font-weight: 700; }

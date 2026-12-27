@@ -39,7 +39,7 @@
   padding: 12px 8px; border-top: 1px solid var(--border); font-size: 13px; color: inherit; text-decoration: none; border-radius: 8px; }
 .ctr.head { border-top: 0; color: var(--muted); font-size: 12px; font-weight: 600; padding-top: 0; }
 .ctr.clickable:hover { background: var(--surface-2); }
-.ctr.you { background: color-mix(in srgb, var(--sky) 22%, var(--surface)); }
+.ctr.you { background: color-mix(in srgb, var(--sky) var(--tint-sky), var(--surface)); }
 .ctr .num { text-align: right; font-variant-numeric: tabular-nums; position: relative; padding-bottom: 8px; }
 .ctr .cbar { position: absolute; right: 0; bottom: 0; height: 3px; border-radius: 999px; background: var(--accent); opacity: .5; }
 .cname { display: flex; align-items: center; gap: 8px; min-width: 0; }
@@ -71,7 +71,7 @@
 .prow2 { display: grid; grid-template-columns: minmax(140px, 1.4fr) 48px minmax(140px, 1.4fr) repeat(6, minmax(56px, .5fr)); gap: 12px; align-items: center;
   padding: 8px 0; border-top: 1px solid var(--border); font-size: 13px; }
 .prow2.head { border-top: 0; color: var(--muted); font-size: 12px; font-weight: 600; }
-.prow2.few { opacity: .5; }
+.prow2.few { opacity: .72; }
 .prow2 .num { text-align: right; font-variant-numeric: tabular-nums; }
 .plabel { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lift { position: relative; display: flex; align-items: center; gap: 8px; height: 20px; }

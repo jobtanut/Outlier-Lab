@@ -135,6 +135,9 @@ def suggested_from(start, end, key):
 # Sections refresh independently (each has its own button on the board); a browser reload
 # refreshes them all. Order matters: "videos" rebuilds the list that "ctr" fills in.
 SECTIONS = ("pulse", "trend", "videos", "ctr", "search_terms", "traffic", "suggested_from", "audience")
+# Rough relative time per section, for the progress bar. "ctr" downloads one report file per
+# day of history (~3 s each), so it is nearly the whole job; the rest take a second or few
+SECTION_WEIGHT = {"ctr": 60, "videos": 3, "suggested_from": 2}
 PULSE_DAYS = 28    # Pulse compares the last 28 days with the 28 before
 TREND_DAYS = 90
 PULSE_METRICS = "views,engagedViews,estimatedMinutesWatched,averageViewDuration,subscribersGained,subscribersLost"
@@ -198,10 +201,13 @@ def build(key, progress=lambda msg, frac=None: None, sections=SECTIONS, previous
     }
     # One section failing (e.g. too little data) shouldn't sink the rest
     todo = [n for n in SECTIONS if n in sections]
-    for i, name in enumerate(todo):
-        progress(f"My channel: {name.replace('_', ' ')}", i / len(todo))
+    total, done = sum(SECTION_WEIGHT.get(n, 1) for n in todo), 0
+    for name in todo:
+        weight = SECTION_WEIGHT.get(name, 1)
+        progress(f"My channel: {name.replace('_', ' ')}", done / total)
         # for slow sections: progress (and a chance to Stop) inside the section, within its slice of the bar
-        step = lambda msg, frac=0, i=i: progress(msg, (i + frac) / len(todo))
+        step = lambda msg, frac=0, done=done, weight=weight: progress(msg, (done + weight * frac) / total)
+        done += weight
         try:
             fetchers[name]()
             errors.pop(name, None)

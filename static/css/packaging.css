@@ -8,7 +8,7 @@
 .tslot.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 .tslot-h { display: flex; align-items: center; justify-content: space-between; }
 .tslot-name { font-weight: 700; font-size: 13px; width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--border); background: none; color: var(--text); cursor: pointer; }
-.tslot.on .tslot-name { background: var(--accent); color: var(--bg); border-color: var(--accent); }
+.tslot.on .tslot-name { background: var(--accent); color: #fff; border-color: var(--accent); }
 .link-btn { background: none; border: 0; color: var(--muted); font-size: 12px; cursor: pointer; text-decoration: underline; }
 .tdrop { aspect-ratio: 16/9; border: 1px dashed var(--border); border-radius: 8px; display: grid; place-items: center; text-align: center;
   color: var(--muted); font-size: 13px; overflow: hidden; cursor: pointer; background: var(--surface-2, transparent); }

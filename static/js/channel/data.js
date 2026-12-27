@@ -26,7 +26,8 @@ const unavailable = part => `<p class="hint">Not available${myChannel.errors?.[p
 
 // Per-section refresh button; spins while that section is refreshing
 function rb(section, label = "") {
-  const busy = appState.scout.running && appState.scout.job === "my_channel" && (appState.scout.sections || []).includes(section);
+  const sections = appState.scout.running && appState.scout.job === "my_channel" ? appState.scout.sections || [] : [];
+  const busy = section === "all" ? sections.length > 1 : sections.includes(section);
   const when = myChannel.section_updated?.[section];
   return `<button class="rbtn ${busy ? "busy" : ""}" data-me-refresh="${section}" ${appState.scout.running ? "disabled" : ""}
     title="Refresh${label ? " " + label : " this section"}${when ? " · updated " + new Date(when).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : ""}">

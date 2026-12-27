@@ -2,9 +2,13 @@
 
 /* ===== Channel enhancer shell: dark frame + sidebar, rounded white stage, tinted cards ===== */
 :root { --page: #dceefa; --frame: #0f2230; --frame-ink: #8fa6b6; --ink-card: #0f2230;
-  --sky: #8acff8; --lemon: #f4eb6c; --gold: #ffd444; --deep: #006199; --median: #e0b000; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --page: #060d12; --frame: #0a141b; --ink-card: #0b4a72; --median: #ffd444; } }
-:root[data-theme="dark"] { --page: #060d12; --frame: #0a141b; --ink-card: #0b4a72; --median: #ffd444; }
+  --sky: #8acff8; --lemon: #f4eb6c; --gold: #ffd444; --deep: #006199; --median: #e0b000;
+  /* tinted cards: how strong the tint is, and text colours that stay readable on it */
+  --tint-sky: 30%; --tint-lemon: 40%; --tint-gold: 32%; --tint-deep: 14%; --tint-muted: #465966; --tint-good: #116530; --tint-warn: #7d4a04; --tint-bad: #a31616; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --page: #060d12; --frame: #0a141b; --ink-card: #0b4a72; --median: #ffd444;
+  --tint-sky: 18%; --tint-lemon: 15%; --tint-gold: 16%; --tint-deep: 30%; --tint-muted: #b7c8d4; --tint-good: #6ee7a0; --tint-warn: #fcd34d; --tint-bad: #fca5a5; } }
+:root[data-theme="dark"] { --page: #060d12; --frame: #0a141b; --ink-card: #0b4a72; --median: #ffd444;
+  --tint-sky: 18%; --tint-lemon: 15%; --tint-gold: 16%; --tint-deep: 30%; --tint-muted: #b7c8d4; --tint-good: #6ee7a0; --tint-warn: #fcd34d; --tint-bad: #fca5a5; }
 /* full window: the dark frame runs edge to edge; only the white stage inside it is rounded */
 body { background: var(--frame); }
 .app { display: grid; grid-template-columns: 84px minmax(0, 1fr); min-height: 100vh; margin: 0;
@@ -39,10 +43,11 @@ main { padding-top: 12px; padding-bottom: 36px; }
 .r-verdict { grid-template-columns: minmax(300px, 4fr) minmax(0, 8fr); }
 .r-two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 @media (max-width: 1050px) { .r-hero, .r-split, .r-verdict, .r-two { grid-template-columns: minmax(0, 1fr); } }
-.t-sky { background: color-mix(in srgb, var(--sky) 30%, var(--surface)); border-color: transparent; }
-.t-lemon { background: color-mix(in srgb, var(--lemon) 40%, var(--surface)); border-color: transparent; }
-.t-gold { background: color-mix(in srgb, var(--gold) 32%, var(--surface)); border-color: transparent; }
-.t-deep { background: color-mix(in srgb, var(--deep) 14%, var(--surface)); border-color: transparent; }
+.t-sky, .t-lemon, .t-gold, .t-deep, .health, .alert, .ctr.you { --muted: var(--tint-muted); --good: var(--tint-good); --warn: var(--tint-warn); --bad: var(--tint-bad); }
+.t-sky { background: color-mix(in srgb, var(--sky) var(--tint-sky), var(--surface)); border-color: transparent; }
+.t-lemon { background: color-mix(in srgb, var(--lemon) var(--tint-lemon), var(--surface)); border-color: transparent; }
+.t-gold { background: color-mix(in srgb, var(--gold) var(--tint-gold), var(--surface)); border-color: transparent; }
+.t-deep { background: color-mix(in srgb, var(--deep) var(--tint-deep), var(--surface)); border-color: transparent; }
 .kpi { border-radius: 20px; padding: 16px 20px; gap: 4px; }
 .kpi span { font-weight: 600; }
 .kpi b { font-size: 24px; font-weight: 750; letter-spacing: -.025em; }

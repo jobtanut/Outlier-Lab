@@ -1,7 +1,7 @@
 /* Channel pages: health card, 'Do this next', tables, line charts and the video page. */
 
 /* health */
-.health { background: color-mix(in srgb, var(--sky) 32%, var(--surface)); border-color: transparent; display: flex; flex-direction: column; gap: 16px; }
+.health { background: color-mix(in srgb, var(--sky) var(--tint-sky), var(--surface)); border-color: transparent; display: flex; flex-direction: column; gap: 16px; }
 .hl-score { font-size: 48px; font-weight: 800; letter-spacing: -.045em; line-height: 1; }
 .hl-score small { font-size: 19px; font-weight: 600; color: var(--muted); margin-left: 4px; letter-spacing: 0; }
 .hl-label { font-weight: 600; margin-top: 8px; }
@@ -35,7 +35,7 @@
 .vtable .vrow.head { padding: 0 12px 4px; }
 .vtable .vrow img { border-radius: 10px; }
 a.vrow { display: grid; }
-.vtable .vrow.open { background: var(--accent-soft); }
+.vtable .vrow.open { background: var(--accent-soft); --muted: var(--tint-muted); }
 .vtable .vrow.clickable:hover { background: var(--surface-2); }
 .vtable .vrow .vsub { display: block; }
 .chip { border-radius: 999px; }
@@ -45,7 +45,7 @@ a.vrow { display: grid; }
 .vtable.compact .vrow > :nth-child(6), .vtable.compact .vrow > :nth-child(7) { display: none; }
 @media (max-width: 900px) { .vtable.compact .vrow { grid-template-columns: 72px minmax(0, 1fr) 52px 84px; } }
 .alert { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 16px; border-radius: 16px;
-  background: color-mix(in srgb, var(--gold) 35%, var(--surface)); font-size: 13px; }
+  background: color-mix(in srgb, var(--gold) var(--tint-gold), var(--surface)); font-size: 13px; }
 .alert .pill-btn { margin: 0 0 0 auto; background: var(--frame); color: #fff; }
 .topics { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 16px; }
 .topic { border-radius: 20px; padding: 16px 20px; cursor: pointer; border: 2px solid transparent; text-align: left; }
@@ -74,7 +74,6 @@ a.vrow { display: grid; }
 .tsrc { display: grid; grid-template-columns: minmax(0, 150px) minmax(0, 1fr) 96px; gap: 12px; align-items: center; font-size: 13px; padding: 4px 0; }
 .tsrc .btrack { position: relative; overflow: visible; }
 .tsrc .btrack b { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--text); opacity: .55; border-radius: 1px; }
-.tsrc .bval small { opacity: .8; }
 @media (max-width: 700px) {
   .app { grid-template-columns: 60px minmax(0, 1fr); padding: 8px 8px 8px 0; }
   .nav a.on::before { left: -6px; }
