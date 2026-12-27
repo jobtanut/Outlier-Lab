@@ -179,13 +179,13 @@ function ctrWindows(days) {
     days: cur.length, from: cur[0], to: cur[cur.length - 1] };
 }
 
-function tile(label, value, delta, upIsGood, note, cls = "") {
+function tile(label, value, delta, upIsGood, note, cls = "", tip = "") {
   let d = "";
   if (delta != null && isFinite(delta)) {
     const good = Math.abs(delta) < 1 ? null : (delta > 0) === upIsGood;
     d = `<span class="delta ${good == null ? "" : good ? "up" : "down"}">${delta > 0 ? "▲" : delta < 0 ? "▼" : "•"} ${Math.abs(delta).toFixed(0)}%</span>`;
   }
-  return `<div class="kpi ${cls}"><span>${label}</span><b>${value}</b>${d}${note ? `<small>${note}</small>` : ""}</div>`;
+  return `<div class="kpi ${cls}"><span>${label}${tip ? " " + info(tip) : ""}</span><b>${value}</b>${d}${note ? `<small>${note}</small>` : ""}</div>`;
 }
 
 function renderPulse() {
@@ -195,11 +195,12 @@ function renderPulse() {
   const ctr = ctrWindows(p.days);
   return `<div class="kpis five">
     ${tile("Engaged views", fmt(c.engagedViews ?? c.views), pctDelta(c.engagedViews ?? c.views, q.engagedViews ?? q.views), true,
-      c.engagedViews != null ? `${fmt(c.views)} plain views` : "", "t-sky")}
-    ${tile("Watch hours", fmt((c.estimatedMinutesWatched || 0) / 60), pctDelta(c.estimatedMinutesWatched, q.estimatedMinutesWatched), true, "", "t-lemon")}
-    ${tile("Avg view duration", mmss(c.averageViewDuration), pctDelta(c.averageViewDuration, q.averageViewDuration), true, "", "t-gold")}
-    ${tile("Net subscribers", (net >= 0 ? "+" : "") + fmt(net), pctDelta(net, netPrev), true, `+${fmt(c.subscribersGained)} / −${fmt(c.subscribersLost)}`, "t-deep")}
+      c.engagedViews != null ? `${fmt(c.views)} plain views` : "", "t-sky", "People who stayed past the first seconds.")}
+    ${tile("Watch hours", fmt((c.estimatedMinutesWatched || 0) / 60), pctDelta(c.estimatedMinutesWatched, q.estimatedMinutesWatched), true, "", "t-lemon", "Total time people spent watching.")}
+    ${tile("Avg view duration", mmss(c.averageViewDuration), pctDelta(c.averageViewDuration, q.averageViewDuration), true, "", "t-gold", "How long the average view lasts.")}
+    ${tile("Net subscribers", (net >= 0 ? "+" : "") + fmt(net), pctDelta(net, netPrev), true, `+${fmt(c.subscribersGained)} / −${fmt(c.subscribersLost)}`, "t-deep", "Subscribers gained minus subscribers lost.")}
     ${tile("Thumbnail CTR", ctr.cur != null ? ctr.cur.toFixed(1) + "%" : "–", ctr.prev != null ? pctDelta(ctr.cur, ctr.prev) : null, true,
-      ctr.from ? `${ctrLevel(ctr.cur)[0]} · ${shortDate(ctr.from)} – ${shortDate(ctr.to)}` : "waiting for reports", "t-sky")}
+      ctr.from ? ctrLevel(ctr.cur)[0] : "waiting for reports", "t-sky",
+      ctr.from ? `The share of impressions that got a click, ${shortDate(ctr.from)} – ${shortDate(ctr.to)}. ${CTR_BENCHMARK}.` : "")}
   </div>`;
 }

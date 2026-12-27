@@ -16,16 +16,15 @@ function videosHTML() {
   }).join("");
   const vids = myChannel.videos.filter(x => !vidTopic || (x.topic || "other") === vidTopic).sort((a, b) => sorters[meSort](b) - sorters[meSort](a));
   return `${meHead()}
-  <div class="box-h" style="margin:0 0 -8px"><h2>Topics</h2><small>median outlier score per topic · click to filter</small></div>
+  <div class="box-h" style="margin:0 0 -8px"><h2>Topics</h2>${info("Median outlier score per topic. Click a topic to filter the list.")}</div>
   <div class="topics">${topicCards}</div>
-  <div class="box"><div class="box-h"><h2>${vidTopic ? esc(vidTopic) + " · " : ""}${vids.length} long-form videos</h2>${rb("videos")}${rb("ctr", "CTR")}
+  <div class="box"><div class="box-h"><h2>${vidTopic ? esc(vidTopic) + " · " : ""}${vids.length} long-form videos</h2>${myChannel.shorts ? info(`${myChannel.shorts} Short(s) left out: everything here compares long-form videos.`) : ""}${rb("videos")}${rb("ctr", "CTR")}
       ${vidTopic ? `<button class="link" data-topic="${esc(vidTopic)}">Show all</button>` : ""}<span class="spacer"></span>
       <select class="ctl" data-me-sort style="font-size:12px;padding:4px 12px">
         ${[["newest", "Newest"], ["score", "Outlier score"], ["views", "Engaged views"], ["ctr", "CTR"], ["avd", "Retention %"], ["conv", "Subs per 1K engaged views"], ["subs", "Subs gained"]]
           .map(([val, lab]) => `<option value="${val}" ${val === meSort ? "selected" : ""}>${lab}</option>`).join("")}
       </select></div>
-    ${videoTable(vids)}
-    ${myChannel.shorts ? `<p class="hint" style="margin-top:12px">${myChannel.shorts} Short(s) left out: everything here compares long-form videos.</p>` : ""}</div>`;
+    ${videoTable(vids)}</div>`;
 }
 
 PAGES.videos = videosHTML;

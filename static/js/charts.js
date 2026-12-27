@@ -1,13 +1,6 @@
 // Hand-built SVG charts with hover tooltips. drawCharts() draws whichever chart boxes the open page has.
 
 // ---------- charts ----------
-const tipEl = () => $("chartTip");
-function showTip(html, cx, cy) {
-  const t = tipEl(); t.innerHTML = html; t.hidden = false;
-  t.style.left = Math.max(8, Math.min(innerWidth - t.offsetWidth - 8, cx + 14)) + "px";
-  t.style.top = Math.max(8, cy - t.offsetHeight - 12) + "px";
-}
-function hideTip() { tipEl().hidden = true; }
 const yTicks = (max, y, x0, x1, fmtv = fmt, min = 0) => [min, (min + max) / 2, max].map(t =>
   `<line class="grid" x1="${x0}" x2="${x1}" y1="${y(t)}" y2="${y(t)}"/><text class="axis" x="${x0 - 6}" y="${y(t) + 4}" text-anchor="end">${fmtv(t)}</text>`).join("");
 

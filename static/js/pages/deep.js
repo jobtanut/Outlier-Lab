@@ -25,17 +25,17 @@ function deepHTML() {
   const fwState = !firstWeek || firstWeek.loading ? `<p class="hint">Loading the first week of every video… (first time only, about 20 seconds)</p>`
     : firstWeek.error ? `<p class="hint">Not available: ${esc(firstWeek.error)}</p>` : "";
   return `${meHead()}
-  <div class="box"><div class="box-h"><h2>The chain</h2><small>reach → click → hold → convert, last ${myChannel.pulse?.days || 28} days vs the ${myChannel.pulse?.days || 28} before</small></div>${chainHTML()}</div>
-  <div class="box"><div class="box-h"><h2>Recent uploads, link by link</h2><small>each against your own medians · red = the weakest link</small></div>${linkByLink(vids)}</div>
-  <div class="box"><div class="box-h"><h2>First 7 days</h2><small>engaged views in each video's first week, oldest → newest · dashed = running median of 5 · gold = best quarter · ↑ = taller than the chart</small>
+  <div class="box"><div class="box-h"><h2>The chain</h2>${info(chainNote())}</div>${chainHTML()}</div>
+  <div class="box"><div class="box-h"><h2>Recent uploads, link by link</h2>${info("Your last 10 uploads that are at least 7 days old. Red = that video's weakest link.")}</div>${linkByLink(vids)}</div>
+  <div class="box"><div class="box-h"><h2>First 7 days</h2>${info("Engaged views in each video's first week, oldest to newest. Dashed line = running median of 5. Gold = best quarter. ↑ = taller than the chart.")}
       <span class="spacer"></span><button class="rbtn" data-fw-refresh><span>↻</span></button></div>
     ${fwState || `<div class="chart" id="fwChart"></div>${firstWeekSummary(vids)}`}</div>
-  <div class="box"><div class="box-h"><h2>Trends over time</h2><small>per upload, running median of 5 · are you getting better?</small></div>
-    <div class="r-two row">${TRENDS.map(t => `<div><div class="subhead">${t.name}</div><div class="chart" data-trend="${t.key}"></div></div>`).join("")}</div></div>
-  <div class="box"><div class="box-h"><h2>Topic performance</h2><small>sorted by median score</small></div>
+  <div class="box"><div class="box-h"><h2>Trends over time</h2>${info("Shows whether you're getting better.")}</div>
+    <div class="r-two row">${TRENDS.map(t => `<div><div class="subhead">${t.name} ${info("One point per upload: the median of that video and the 4 before it.")}</div><div class="chart" data-trend="${t.key}"></div></div>`).join("")}</div></div>
+  <div class="box"><div class="box-h"><h2>Topic performance</h2>${info("Sorted by median score. " + patternNote())}</div>
     ${patternTable(groupBy(vids, v => v.topic || "other"), { sort: true })}</div>
-  <div class="box"><div class="box-h"><h2>Packaging</h2><small>title and length patterns</small></div>${packagingHTML(vids)}</div>
-  <div class="box"><div class="box-h"><h2>Timing</h2><small>your local time</small></div>${timingHTML(vids)}</div>`;
+  <div class="box"><div class="box-h"><h2>Packaging</h2>${info("How your titles and video lengths score.")}</div>${packagingHTML(vids)}</div>
+  <div class="box"><div class="box-h"><h2>Timing</h2>${info("When you upload, in your local time.")}</div>${timingHTML(vids)}</div>`;
 }
 
 // ---------- recent uploads, link by link ----------
@@ -46,9 +46,9 @@ const LINKS = [
     fix: "Few people were shown it. Wider topic next time; leave this video alone." },
   { k: "click", name: "Click", f: ctrOk, tip: "Thumbnail CTR", show: v => v.toFixed(1) + "%",
     fix: "Weak packaging or the wrong topic. A/B test a new title and thumbnail." },
-  { k: "hook", name: "Hook", f: hold30, tip: "Still watching at 30 s", show: v => Math.round(v) + "%", bar: () => 50,
+  { k: "hook", name: "Hook", f: hold30, tip: "Still watching at 30 s", show: v => Math.round(v) + "%", bar: () => 50, against: "a 50% mark",
     fix: "The opening doesn't match the promise. Fix the first two sentences in the next script." },
-  { k: "hold", name: "Hold", f: x => x.avd_pct, tip: "Retention", show: v => Math.round(v) + "%", bar: x => x.retBar,
+  { k: "hold", name: "Hold", f: x => x.avd_pct, tip: "Retention", show: v => Math.round(v) + "%", bar: x => x.retBar, against: "your videos of similar length",
     fix: "The middle drags. Find the dips on the video page and cut that kind of section." },
   { k: "convert", name: "Convert", f: subsPer1k, tip: "Net subs per 1K engaged views", show: v => v.toFixed(1),
     fix: "No reason to come back. Link to the next video in the series." },
@@ -58,15 +58,14 @@ function linkByLink(vids) {
   // "Your usual" = median of the 30 uploads before these, so it reflects the channel as it is now
   const usual = [...vids].reverse().filter(x => ageDays(x) >= 7).slice(10, 40);
   const med = Object.fromEntries(LINKS.map(l => [l.k, medOf(usual, l.f)]));
-  return `<div class="ltable"><div class="lrow head"><span>Video</span>${LINKS.map(l => `<span class="num" title="${l.tip}">${l.name}</span>`).join("")}<span>What to do</span></div>
+  return `<div class="ltable"><div class="lrow head"><span>Video</span>${LINKS.map(l => `<span class="num">${l.name} ${info(`${l.tip}, against ${l.against || "the median of your 30 uploads before these"}.`)}</span>`).join("")}<span>What to do</span></div>
     ${recent.map(x => {
       const r = LINKS.map(l => { const v = l.f(x), bar = l.bar ? l.bar(x) : med[l.k]; return { l, v, rel: v != null && bar ? v / bar : null, bar }; });
       const worst = r.filter(c => c.rel != null).sort((a, b) => a.rel - b.rel)[0];
       return `<a class="lrow" href="${vlink(x.id)}"><span class="vt">${esc(x.title)}</span>
         ${r.map(c => `<span class="num ${c === worst && c.rel < 0.9 ? "worst" : c.rel >= 1.1 ? "good" : ""}" title="${c.l.tip}: ${c.v != null ? c.l.show(c.v) : "–"} vs ${c.bar != null ? c.l.show(c.bar) : "–"}${c.l.bar ? "" : " (median of the 30 uploads before these)"}">${c.v != null ? c.l.show(c.v) : "–"}</span>`).join("")}
         <span class="fix">${worst && worst.rel < 0.9 ? `<b>${worst.l.name}:</b> ${worst.l.fix}` : "Every link at or above your usual."}</span></a>`;
-    }).join("")}</div>
-    <p class="hint">Hover a number to see the bar it's judged against: the median of your 30 uploads before these, 50% for the hook, and your videos of similar length for hold. Videos under 7 days old are left out.</p>`;
+    }).join("")}</div>`;
 }
 
 // ---------- 1. first 7 days ----------
@@ -129,7 +128,7 @@ const PATTERN_COLS = [
   ["Min / 1K impr", watchPer1k, v => Math.round(v), "Watch minutes per 1,000 impressions = CTR × AVD × 10"],
   ["Subs / 1K", subsPer1k, v => v.toFixed(1), "Net subscribers per 1,000 engaged views"],
 ];
-function patternTable(groups, { sort = false, note = true } = {}) {
+function patternTable(groups, { sort = false } = {}) {
   const all = myChannel.videos, overall = medOf(all, v => v.score) || 1;
   if (sort) groups = [...groups].sort((a, b) => medOf(b.list, v => v.score) - medOf(a.list, v => v.score));
   return `<div class="ptable"><div class="prow2 head"><span></span><span class="num">Videos</span><span>Score vs channel median</span>
@@ -139,9 +138,9 @@ function patternTable(groups, { sort = false, note = true } = {}) {
       return `<div class="prow2 ${few ? "few" : ""}" title="${few ? "Under 3 videos: too few to trust" : ""}"><span class="plabel">${esc(label)}</span><span class="num">${list.length}</span>
         <span class="lift"><i class="${lift >= 1.15 ? "up" : lift <= 0.85 ? "down" : ""}" style="width:${Math.min(100, lift * 50)}%"></i><b>${sc ? sc.toFixed(2) + "×" : "–"}</b></span>
         ${PATTERN_COLS.map(([, f, show]) => { const m = medOf(list, f); return `<span class="num">${m != null ? show(m) : "–"}</span>`; }).join("")}</div>`;
-    }).join("")}</div>${note ? patternNote() : ""}`;
+    }).join("")}</div>`;
 }
-const patternNote = () => `<p class="hint">Bar midpoint = your channel median (${(medOf(myChannel.videos, v => v.score) || 1).toFixed(2)}×). Faded rows have under 3 videos.</p>`;
+const patternNote = () => `Bar midpoint = your channel median (${(medOf(myChannel.videos, v => v.score) || 1).toFixed(2)}×). Faded rows have under 3 videos.`;
 
 const bucket = (v, edges, labels) => labels[edges.findIndex(e => v < e)] ?? labels[labels.length - 1];
 
@@ -155,7 +154,7 @@ function packagingHTML(vids) {
     ["Structure", v => /[:|]/.test(v.title) ? "Two parts (: or |)" : "One phrase"],
     ["Video length", v => bucket(v.seconds / 60, [10, 15, 20, Infinity], ["Under 10 min", "10–15 min", "15–20 min", "20+ min"])],
   ];
-  return sections.map(([name, f]) => `<div class="subhead">${name}</div>${patternTable(groupBy(vids, f), { note: false })}`).join("") + patternNote();
+  return sections.map(([name, f]) => `<div class="subhead">${name} ${info(patternNote())}</div>${patternTable(groupBy(vids, f))}`).join("");
 }
 
 function timingHTML(vids) {
@@ -168,7 +167,7 @@ function timingHTML(vids) {
     ["Time of day", v => { const h = when(v).getHours(); return h >= 5 && h < 11 ? "Morning (5–11)" : h < 17 && h >= 11 ? "Afternoon (11–17)" : h >= 17 && h < 22 ? "Evening (17–22)" : "Night (22–5)"; }],
     ["Days since the previous upload", v => { const d = gapOf.get(v.id); return d == null ? null : bucket(d, [8, 15, 31, Infinity], ["Within a week", "8–14 days", "15–30 days", "Over a month"]); }],
   ];
-  return sections.map(([name, f, order]) => { let g = groupBy(vids, f); if (order) g = order(g); return `<div class="subhead">${name}</div>${patternTable(g, { note: false })}`; }).join("") + patternNote();
+  return sections.map(([name, f, order]) => { let g = groupBy(vids, f); if (order) g = order(g); return `<div class="subhead">${name} ${info(patternNote())}</div>${patternTable(g)}`; }).join("");
 }
 
 document.addEventListener("click", e => {

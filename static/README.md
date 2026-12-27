@@ -25,7 +25,7 @@ Pages pull the parts they all share with `<!--#include name-->`; the server fill
 
 - `head.html`: meta tags, fonts, `base.css` and `components.css`. Anything used by more than one page (links, pills, the progress bar) belongs in `components.css`, never in a page's own CSS. A page's own CSS goes right after it, then `styles.html` (shell, pages, sections, profile, polish).
 - `sidebar.html`, `profile-button.html`, `jobrow.html` (the progress bar with Stop), `overlays.html` (chart tooltip, profile menu, toast).
-- `scripts-first.html` (`core.js`, `channel/data.js`) and `scripts-last.html` (`profile.js`, `shell.js`).
+- `scripts-first.html` (`core.js`, `info.js`, `channel/data.js`) and `scripts-last.html` (`profile.js`, `shell.js`).
 
 ### How a page draws
 
@@ -38,6 +38,7 @@ Shared code:
 - `js/channel/widgets.js`: the video table and the channel header strip.
 - `js/channel/view.js`: draws the open view into `#meView`, and the Channel menu.
 - `js/competitors/data.js`: loads competitors, summary numbers, title-word analysis.
+- `js/info.js`: the tooltip and the ⓘ icon. Write an explanation as `info("…")` beside its heading instead of printing it on the page.
 - `js/charts.js`: every chart (hand-built SVG), including the generic `lineChart` and `barChart`.
 - `js/profile.js`: profile menu, theme, YouTube connection check.
 - `js/shell.js`: page routing, sidebar, job bar and Stop, polling, toasts, start-up. Always loaded last. Channel data refreshes on page load only when it's over 6 hours old.

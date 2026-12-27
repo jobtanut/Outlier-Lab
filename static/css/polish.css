@@ -22,7 +22,7 @@
 .rbtn.busy:disabled { opacity: 1; cursor: default; }
 .topic { transition: border-color .15s, transform .1s; } .topic:hover { border-color: color-mix(in srgb, var(--accent-ink) 40%, transparent); }
 .rbtn { padding: 4px 8px; }
-.hl-note .st { font-weight: 700; }
+.hl-row .st { font-weight: 700; font-size: 12px; }
 /* toast: confirms a finished refresh or scout */
 .toast { position: fixed; z-index: 40; left: 50%; bottom: 24px; transform: translateX(-50%); max-width: min(560px, calc(100% - 32px));
   background: var(--ink-card); color: #fff; border-radius: 999px; padding: 12px 20px; font-size: 13px; font-weight: 600;

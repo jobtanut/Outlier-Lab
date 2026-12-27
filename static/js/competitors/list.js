@@ -18,13 +18,12 @@ function competitorsHTML() {
   const mine = myWords();
   return `${head}
   ${Object.keys(data.errors || {}).length ? `<div class="alert">${Object.keys(data.errors).length} channel(s) couldn't be loaded.</div>` : ""}
-  <div class="box"><div class="box-h"><h2>Side by side</h2><small>last 10 long-form uploads older than ${MIN_SCORE_AGE} days</small></div>${compareTable(data)}</div>
+  <div class="box"><div class="box-h"><h2>Side by side</h2>${info(`Based on their last 10 long-form uploads older than ${MIN_SCORE_AGE} days.`)}</div>${compareTable(data)}</div>
   <div class="row r-split">
-    <div class="box"><div class="box-h"><h2>Their recent videos</h2><small>last 30 days</small><span class="spacer"></span>
+    <div class="box"><div class="box-h"><h2>Their recent videos</h2>${info("Last 30 days.")}<span class="spacer"></span>
       <span class="seg"><button class="${compFeed === "all" ? "on" : ""}" data-comp-feed="all">All ${vids.length}</button><button class="${compFeed === "outliers" ? "on" : ""}" data-comp-feed="outliers">2×+ only</button></span></div>
       ${shown.length ? compVideoList(shown) : `<p class="hint">Nothing here yet.</p>`}</div>
-    <div class="box"><div class="box-h"><h2>Words that win</h2><small>in their titles, across all ${data.channels.length} channels</small></div>
-      <p class="hint">Videos with these words beat their channel's usual score by this much. <i>you</i> = also in your titles.</p>
+    <div class="box"><div class="box-h"><h2>Words that win</h2>${info(`Title words across all ${data.channels.length} channels. Videos with these words beat their channel's usual score by this much. “you” = also in your titles.`)}</div>
       ${wordChips(winningWords(allCompetitorVideos(data)).slice(0, 18), mine)}
       <div class="subhead">Topics they cover</div>${topicSpread(allCompetitorVideos(data))}</div>
   </div>`;

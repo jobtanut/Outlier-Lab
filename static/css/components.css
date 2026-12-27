@@ -37,6 +37,13 @@
 /* empty states and small print */
 .empty { text-align: center; color: var(--muted); padding: 80px 20px; }
 .empty h2 { color: var(--text); font-size: 19px; margin: 0 0 8px; }
+/* ⓘ: explanations on hover, focus or tap (js/info.js) */
+.info { flex: none; display: inline-grid; place-items: center; width: 16px; height: 16px; padding: 0; position: relative; vertical-align: 1px;
+  border: 1px solid currentColor; border-radius: 50%; background: none; color: var(--muted); cursor: help;
+  font-size: 10px; font-weight: 700; line-height: 1; letter-spacing: 0; text-transform: none; }
+.info::after { content: ""; position: absolute; inset: -6px; }   /* easier to hit than it looks */
+.info:hover, .info:focus-visible { color: var(--accent-ink); }
+.dark-box .info { color: rgba(255,255,255,.7); } .dark-box .info:hover, .dark-box .info:focus-visible { color: #fff; }
 .hint { color: var(--muted); font-size: 12px; margin: 0 20px 12px; }
 @media (max-width: 640px) { .tab { padding: 8px 8px; } }
 

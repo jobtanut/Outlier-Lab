@@ -7,13 +7,13 @@
 .hl-label { font-weight: 600; margin-top: 8px; }
 .st.good { color: var(--good); } .st.ok { color: var(--warn); } .st.weak { color: var(--bad); }
 .hl-comps { display: grid; gap: 12px; }
-.hl-row { display: grid; grid-template-columns: 118px minmax(0, 1fr) 82px; gap: 12px; align-items: center; font-size: 13px; }
+.hl-row { display: grid; grid-template-columns: 122px minmax(0, 1fr) 82px 44px; gap: 12px; align-items: center; font-size: 13px; }
 .hl-name { font-weight: 600; }
 .hl-track { height: 8px; border-radius: 999px; background: color-mix(in srgb, var(--surface) 75%, transparent); overflow: hidden; }
 .hl-track i { display: block; height: 100%; border-radius: 999px; background: var(--deep); }
 .hl-track i.ok { background: var(--gold); } .hl-track i.weak { background: var(--bad); }
 .hl-val { text-align: right; font-weight: 650; font-variant-numeric: tabular-nums; }
-.hl-note { font-size: 12px; color: var(--muted); margin: -8px 0 0 128px; }
+@media (max-width: 600px) { .hl-row { grid-template-columns: minmax(0, 1fr) auto 44px; gap: 6px 12px; } .hl-track { grid-row: 2; grid-column: 1 / -1; } }
 /* dark card: actions and verdicts */
 .dark-box { background: var(--ink-card); color: #fff; border-color: transparent; }
 .dark-box h2 { color: #fff; }
@@ -22,7 +22,6 @@
 .todo li:last-child { border: 0; padding-bottom: 0; }
 .todo-kind, .v-tag { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .07em; color: var(--sky); }
 .todo b { font-weight: 650; font-size: 15px; line-height: 1.35; }
-.todo small { color: rgba(255,255,255,.7); font-size: 12px; line-height: 1.45; }
 .pill-btn { justify-self: start; display: inline-block; margin-top: 8px; background: var(--sky); color: #06263b; border-radius: 999px;
   padding: 8px 16px; font-weight: 650; font-size: 12px; text-decoration: none; border: 0; }
 .pill-btn:hover { filter: brightness(1.06); }

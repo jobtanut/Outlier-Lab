@@ -63,7 +63,8 @@
 .scope-menu label { display: flex; gap: 12px; align-items: flex-start; padding: 8px 8px; border-radius: 7px; cursor: pointer; font-size: 13px; font-weight: 500; }
 .scope-menu label:hover { background: var(--surface-2); }
 .scope-menu input { margin-top: 4px; accent-color: var(--accent); }
-.scope-menu small { display: block; color: var(--muted); font-size: 12px; font-weight: 400; }
+.scope-menu .info { margin: 2px 0 0 auto; }
+.panel-h { display: flex; align-items: center; gap: 8px; margin: 0 20px 12px; font-weight: 600; }
 .run .scope:disabled { opacity: .6; }
 .btn.primary:disabled { opacity: .6; cursor: wait; }
 .status-line { max-width: 1400px; margin: 0 auto; padding: 0 20px 12px; color: var(--muted); font-size: 12px; display: flex; gap: 16px; flex-wrap: wrap; }

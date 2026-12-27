@@ -129,7 +129,7 @@ function thumbsHTML() {
   loadAvatars();
   const filled = thumbLab.variants.filter(v => v.img || v.title).length;
   return `<div id="thumbLab">
-  <div class="me-head"><h2>Packaging test</h2><small>your variant against ${promoted().length} Promoted outliers · nothing is saved</small></div>
+  <div class="me-head"><h2>Packaging test</h2>${info(`Your variant against ${promoted().length} Promoted outliers. Nothing is saved.`)}</div>
   <div class="box"><div class="tslots">${thumbLab.variants.map(slotHTML).join("")}</div>
     <div class="tbar">
       <span class="seg">${Object.entries(LAYOUTS).map(([k, l]) => `<button class="${k === thumbLab.layout ? "on" : ""}" data-layout="${k}">${l}</button>`).join("")}</span>
@@ -147,7 +147,7 @@ function thumbsHTML() {
 function drawThumbStage() {
   if (!$("thumbStage")) return;
   $("thumbStage").innerHTML = stageHTML();
-  $("thumbNow").innerHTML = `Showing <b>${VARIANT_NAMES[thumbLab.on]}</b> in ${LAYOUTS[thumbLab.layout]}. Scan the feed for a second: does yours pull your eye first?`;
+  $("thumbNow").innerHTML = `Showing <b>${VARIANT_NAMES[thumbLab.on]}</b> in ${LAYOUTS[thumbLab.layout]} ${info("Scan the feed for a second: does yours pull your eye first?")}`;
 }
 function redrawThumbs() {
   const keep = document.activeElement?.dataset?.title;

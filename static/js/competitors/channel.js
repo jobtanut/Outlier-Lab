@@ -31,14 +31,13 @@ function competitorPageHTML() {
     ${tile("Median score", them.medianScore ? them.medianScore.toFixed(2) + "×" : "–", null, true, vs(them.medianScore, you.medianScore, v => v.toFixed(2) + "×"), "t-deep")}
     ${tile("2×+ videos, 120 days", them.outliers, null, true, `you: ${you.outliers}`, "t-sky")}
   </div>
-  <div class="box"><div class="box-h"><h2>Every upload, last ${RECENT_DAYS_LABEL}</h2><small>bar = views · dashed line = their median at the time · gold = 2×+ · click to watch</small></div>
+  <div class="box"><div class="box-h"><h2>Every upload, last ${RECENT_DAYS_LABEL}</h2>${info("Bar = views. Dashed line = their median at the time. Gold = 2× or more. Click a bar to watch.")}</div>
     <div class="chart" id="compChart"></div></div>
   <div class="row r-split">
     <div class="box"><div class="box-h"><h2>Recent videos</h2><span class="spacer"></span>
       <span class="seg"><button class="${compSort === "newest" ? "on" : ""}" data-comp-sort="newest">Newest</button><button class="${compSort === "score" ? "on" : ""}" data-comp-sort="score">Best score</button></span></div>
       ${vids.length ? compVideoList(vids, false) : `<p class="hint">No long-form uploads in the last ${RECENT_DAYS_LABEL}.</p>`}</div>
-    <div class="box"><div class="box-h"><h2>Words that win for them</h2></div>
-      <p class="hint">Their videos with these words beat their usual score by this much. <i>you</i> = also in your titles.</p>
+    <div class="box"><div class="box-h"><h2>Words that win for them</h2>${info("Their videos with these words beat their usual score by this much. “you” = also in your titles.")}</div>
       ${wordChips(winningWords(c.videos, 2).slice(0, 14), myWords())}
       <div class="subhead">Topics they cover</div>${topicSpread(c.videos)}</div>
   </div>`;

@@ -32,9 +32,9 @@ function healthCard(h) {
       <div class="hl-label">Channel health · <span class="st ${cls}">${lab}</span></div></div>
     <div class="hl-comps">${h.comps.map(c => {
       const [word, k] = c.status || status(c.score);
-      return `<div class="hl-row"><span class="hl-name">${c.label}</span>
+      return `<div class="hl-row"><span class="hl-name">${c.label} ${info(c.note)}</span>
         <span class="hl-track"><i class="${k}" style="width:${c.score == null ? 0 : Math.max(3, c.score)}%"></i></span>
-        <span class="hl-val">${c.value}</span></div><div class="hl-note"><b class="st ${k}">${word}</b> · ${esc(c.note)}</div>`;
+        <span class="hl-val">${c.value}</span><b class="st ${k}">${word}</b></div>`;
     }).join("")}</div></div>`;
 }
 
@@ -66,8 +66,7 @@ function actions(h) {
 
 function actionsCard(list) {
   return `<div class="box dark-box"><div class="box-h"><h2>Do this next</h2></div>
-    ${list.length ? `<ol class="todo">${list.map(a => `<li><span class="todo-kind">${a.kind}</span><b>${esc(a.text)}</b>
-      <small>${esc(a.why)}</small>${a.id ? `<a class="pill-btn" href="${vlink(a.id)}">Open video</a>` : ""}</li>`).join("")}</ol>`
+    ${list.length ? `<ol class="todo">${list.map(a => `<li><span class="todo-kind">${a.kind}</span><b>${esc(a.text)} ${info(a.why)}</b>${a.id ? `<a class="pill-btn" href="${vlink(a.id)}">Open video</a>` : ""}</li>`).join("")}</ol>`
       : `<p>Nothing urgent. Keep the rhythm.</p>`}</div>`;
 }
 
@@ -77,18 +76,18 @@ function dashHTML() {
   const h = health(), latest = [...myChannel.videos].sort(byNewest).slice(0, 5);
   return `${meHead()}
   <div class="row r-hero"><div class="hero-left">${healthCard(h)}
-      <div class="box-h"><h2>Last ${myChannel.pulse?.days || 28} days</h2>${rb("pulse")}<small>vs the ${myChannel.pulse?.days || 28} days before</small></div>
+      <div class="box-h"><h2>Last ${myChannel.pulse?.days || 28} days</h2>${rb("pulse")}${info("Compared with the " + (myChannel.pulse?.days || 28) + " days before.")}</div>
       ${renderPulse()}</div>
     ${actionsCard(actions(h))}</div>
-  <div class="box"><div class="box-h"><h2>Where the last ${myChannel.pulse?.days || 28} days went</h2><small>reach → click → hold → convert</small><span class="spacer"></span>
+  <div class="box"><div class="box-h"><h2>Where the last ${myChannel.pulse?.days || 28} days went</h2>${info(chainNote())}<span class="spacer"></span>
     <a class="link" href="/channel#deep">Deep analysis →</a></div>${chainHTML()}</div>
   <div class="row r-split">
     <div class="box"><div class="box-h"><h2>Latest uploads</h2><span class="spacer"></span>
       <a class="link" href="/channel#videos">All videos →</a></div>${videoTable(latest, null, true)}</div>
-    <div class="box"><div class="box-h"><h2>Competitor moves</h2><small>their best uploads, last 30 days</small><span class="spacer"></span>
+    <div class="box"><div class="box-h"><h2>Competitor moves</h2>${info("Their best uploads from the last 30 days.")}<span class="spacer"></span>
       <a class="link" href="/competitors">Competitors →</a></div>${competitorMoves()}</div>
   </div>
-  <div class="box"><div class="box-h"><h2>Fresh ideas</h2><small>top new outliers for your audience</small><span class="spacer"></span>
+  <div class="box"><div class="box-h"><h2>Fresh ideas</h2>${info("The top new outliers for your audience.")}<span class="spacer"></span>
     <a class="link" href="/ideas">Ideas →</a></div>${freshIdeas()}</div>`;
 }
 
