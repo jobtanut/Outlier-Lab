@@ -38,6 +38,9 @@ const RANGES = {
   },
 };
 
+const rangeKeys = () => onInstagram() ? ["subs"] : Object.keys(RANGES);   // Meta doesn't give a reel's length
+const rangeStore = () => onInstagram() ? "rangesInstagram" : "ranges";    // each platform keeps its own
+
 function posToValue(r, p) {
   const f = p / SLIDER_STEPS;
   return r.scale === "log" ? nice(r.from * (r.to / r.from) ** f) : Math.round(r.from + (r.to - r.from) * f);
@@ -75,15 +78,15 @@ function renderChips() {
 }
 function saveRanges() {
   const out = Object.fromEntries(Object.keys(RANGES).map(k => [k, [$(k + "Min").value, $(k + "Max").value]]));
-  try { localStorage.setItem("ranges", JSON.stringify(out)); } catch {}
+  try { localStorage.setItem(rangeStore(), JSON.stringify(out)); } catch {}
 }
 function loadRanges() {
   let saved = {};
   try {
-    saved = JSON.parse(localStorage.getItem("ranges") || "{}");
+    saved = JSON.parse(localStorage.getItem(rangeStore()) || "{}");
     const old = localStorage.getItem("subsRange");  // from before length existed
-    if (old && !saved.subs) saved.subs = JSON.parse(old);
+    if (old && !saved.subs && !onInstagram()) saved.subs = JSON.parse(old);
   } catch {}
   for (const k of Object.keys(RANGES)) [$(k + "Min").value, $(k + "Max").value] = saved[k] || ["", ""];
 }
-const activeRanges = () => Object.keys(RANGES).filter(k => rangeOf(k).some(v => v != null)).length;
+const activeRanges = () => rangeKeys().filter(k => rangeOf(k).some(v => v != null)).length;

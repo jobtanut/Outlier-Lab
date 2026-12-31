@@ -88,7 +88,7 @@ function dashHTML() {
       <a class="link" href="/competitors">Competitors →</a></div>${competitorMoves()}</div>
   </div>
   <div class="box"><div class="box-h"><h2>Fresh ideas</h2>${info("The top new outliers for your audience.")}<span class="spacer"></span>
-    <a class="link" href="/ideas">Ideas →</a></div>${freshIdeas()}</div>`;
+    <a class="link" href="/ideas#youtube">Ideas →</a></div>${freshIdeas()}</div>`;
 }
 
 // Competitors' recent videos that beat their own average the most

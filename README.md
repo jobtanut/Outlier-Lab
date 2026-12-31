@@ -2,7 +2,7 @@
 
 **A local YouTube outlier scout and ideation board.** It finds videos that beat their own channel's normal performance, lets you triage them in seconds, and ranks them by how well they fit *your* audience, using your own YouTube Studio data.
 
-Runs entirely on your machine. No accounts, no hosting, no third-party services: just the YouTube APIs and a small Python server.
+Runs entirely on your machine. No accounts, no hosting, no third-party services: just the YouTube APIs (plus Meta's, if you turn on Instagram) and a small Python server.
 
 > Built for a Thai channel, but every list (channels, keywords, topic clusters) is editable for any niche.
 
@@ -23,6 +23,7 @@ Runs entirely on your machine. No accounts, no hosting, no third-party services:
 - **Fast triage:** Promote / Park / Kill with keyboard shortcuts (P / L / X / U / O / ← →).
 - **Filters:** source, channel, subscriber range (with quick picks), and seven sort orders including views per hour.
 - **Suggested channels:** creators who keep producing outliers are suggested for your watchlist.
+- **Instagram (optional):** a separate board for reels that beat 3× their creator's usual views, from Business and Creator accounts you choose
 - **My channel (optional, read-only Google sign-in):**
   - your own videos through the same formula
   - average view duration, retention %, subscribers gained, and CTR (via the Reporting API)
@@ -92,7 +93,15 @@ chmod 600 ~/.config/content-scout/client_secret.json
 
 The scopes requested are read-only: `youtube.readonly` and `yt-analytics.readonly`. The login token is stored at `~/.config/content-scout/token.json`.
 
-### 3. Run
+### 3. Instagram (optional)
+
+1. Your Instagram must be a Business or Creator account. In [Meta for Developers](https://developers.facebook.com), create an app with the use case **Manage messaging & content on Instagram**, attached to a business portfolio.
+2. **Use cases → Customize**: add the permission `instagram_manage_insights` (`instagram_basic` is there already). Without it, lookups fail with "Application does not have permission".
+3. **API setup with Unified login → Generate access tokens**: add your account as an Instagram Tester, accept the invite on instagram.com, then generate the token.
+4. Save it as `{"access_token": "…"}` in `~/.config/content-scout/instagram.json`, and `chmod 600` the file.
+5. Open **http://localhost:8765/instagram/check**: two ticks mean it works. Then add creators in **Ideas → Instagram → Sources**.
+
+### 4. Run
 
 ```bash
 python3 server.py
@@ -145,6 +154,7 @@ server.py                    Local HTTP server, SQLite storage, background jobs,
 outlier_lab/
   outlier_filter.py          The formula: uploads → same-period average → score → pass bars (also a CLI)
   discover.py                Topic and format search: cheap pre-filter, then the real gate
+  instagram.py               Instagram: creator lookups and reel scores
   my_channel.py              Your own channel: videos, Analytics, Reporting (CTR), audience profile
   youtube_auth.py            Read-only Google OAuth (sign-in, token refresh)
 static/index.html            The entire UI (vanilla JS + CSS, no build step)

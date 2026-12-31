@@ -22,7 +22,7 @@ for (const [key, r] of Object.entries(RANGES)) {
     saveRanges(); sel = 0; render();
   };
 }
-// Keep the header on one line: compact step by step until nothing overflows
+// Keep the header on one line: compact step by step until nothing overflows (the last step wraps it)
 // order matters: spacing tightens before the name or tab counts disappear
 const FIT_STEPS = ["c1", "c2", "c5", "c3", "c4", "c6"];
 function fitBar() {
@@ -65,7 +65,7 @@ document.addEventListener("paste", e => {
   if (e.target.matches("input, textarea")) return;
   const text = e.clipboardData.getData("text");
   if (!/youtu\.?be/.test(text)) return;
-  setAddPanel(true); $("videoUrl").value = text.trim(); addVideo(text);
+  setPlatform("youtube"); setAddPanel(true); $("videoUrl").value = text.trim(); addVideo(text);
 });
 $("kwKind").onchange = () => { $("kwPillar").hidden = $("kwKind").value === "format"; };
 
@@ -74,7 +74,7 @@ $("kwKind").onchange = () => { $("kwPillar").hidden = $("kwKind").value === "for
 function renderKillOutdated() {
   const b = $("killOutdated");
   if (b.dataset.armed) return;
-  const n = appState.signals.filter(s => s.status === tab && ageDays(s) > OUTDATED_DAYS).length;
+  const n = onInstagram() ? 0 : appState.signals.filter(s => s.status === tab && ageDays(s) > OUTDATED_DAYS).length;
   b.hidden = !n || !["Parked", "Promoted"].includes(tab);
   b.textContent = `Kill ${n} outdated in ${tab}`;
 }
@@ -91,8 +91,8 @@ $("killOutdated").onclick = async () => {
 
 $("resetFilters").onclick = () => {
   $("srcFilter").value = $("chFilter").value = "";
-  for (const k of Object.keys(RANGES)) $(k + "Min").value = $(k + "Max").value = "";
-  $("sort").value = "foryou"; saveRanges(); sel = 0; render();
+  for (const k of rangeKeys()) $(k + "Min").value = $(k + "Max").value = "";
+  $("sort").value = onInstagram() ? "score" : "foryou"; saveRanges(); sel = 0; render();
 };
 loadRanges();
 $("grid").onclick = e => {
@@ -110,7 +110,7 @@ function updateScope() {
   const text = s.length === 3 ? "All" : s.length ? s.map(k => SCOPE_NAMES[k]).join(" + ") : "None";
   $("scopeLabel").textContent = text;
   $("scoutScope").title = "Scout: " + text;
-  $("runScout").disabled = !!appState.scout?.running || !s.length;
+  $("runScout").disabled = !!appState.scout?.running || !(onInstagram() || s.length);
   try { localStorage.setItem("scoutScopes", JSON.stringify(s)); } catch {}
   fitBar();
 }
@@ -126,6 +126,7 @@ document.addEventListener("keydown", e => { if (e.key === "Escape") setScopeMenu
 addEventListener("resize", () => setScopeMenu(false));
 $("runScout").onclick = async () => {
   setScopeMenu(false);
+  if (onInstagram()) return runInstagramScout();
   await api("/api/scout", { method: "POST", body: { scopes: selectedScopes() } }); startPoll();
 };
 try {  // remember the ticks; carry over the old single-choice setting once

@@ -6,6 +6,7 @@ data/*
 .env
 client_secret*.json
 token.json
+instagram.json
 
 # Python
 __pycache__/
