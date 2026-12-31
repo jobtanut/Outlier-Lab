@@ -479,7 +479,8 @@ def add_instagram_accounts(text):
     added, problems = [], []
     for name, found, error in in_parallel(lambda n: instagram.lookup(n, 1, me), names, lambda *a: None, ""):
         if error:
-            problems.append(str(error))
+            if str(error) not in problems:  # a request limit hits every name the same way
+                problems.append(str(error))
             continue
         added.append(name)
         with write_lock, db() as conn:
