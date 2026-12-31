@@ -73,6 +73,8 @@ def _request(path, params, token):
             raise MetaError(f"Meta returned an error (HTTP {e.code})") from None
         if err.get("code") == 190:  # expired or revoked login
             raise NotConnected("Meta rejected the Instagram token. Generate a new one.") from None
+        if err.get("code") in RATE_LIMITS:
+            raise MetaError("Meta's request limit is reached. Try again in about an hour", err["code"]) from None
         detail = err.get("error_user_msg") or err.get("message") or "Unknown error"
         raise MetaError(f"{detail} (Meta code {err.get('code')})", err.get("code")) from None
 
