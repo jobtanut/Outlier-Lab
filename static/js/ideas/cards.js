@@ -2,8 +2,8 @@
 
 function visible() {
   const ch = $("chFilter").value, src = $("srcFilter").value, sort = $("sort").value;
-  const list = appState.signals.filter(s => s.status === tab && (!ch || s.channel_id === ch) && (!src || s.source === src)
-    && Object.keys(RANGES).every(k => inRange(k, s)));
+  const list = boardCards().filter(s => s.status === tab && (!ch || s.channel_id === ch) && (!src || onInstagram() || s.source === src)
+    && rangeKeys().every(k => inRange(k, s)));
   const key = { score: s => s.score, ratio: s => s.score / s.min_score, views: s => s.views, vph, foryou: forYou,
     fit: s => audienceFit(s)?.score ?? -1,
     newest: s => +new Date(s.published) }[sort];
@@ -13,21 +13,45 @@ function visible() {
 // Ideas' part of render() (shell.js draws the shared job bar first)
 function renderPage() {
   renderKillOutdated();
-  const counts = Object.fromEntries(STATUSES.map(st => [st, appState.signals.filter(s => s.status === st).length]));
+  const cards = boardCards();
+  const counts = Object.fromEntries(STATUSES.map(st => [st, cards.filter(s => s.status === st).length]));
   $("tabs").innerHTML = STATUSES.map(st =>
     `<button class="tab ${st === tab ? "on" : ""}" data-tab="${st}">${st}<b>${counts[st]}</b></button>`).join("");
 
   // channel filter lists every channel that has a card, watched or not
   const cur = $("chFilter").value;
-  const names = new Map(appState.signals.map(s => [s.channel_id, s.channel]));
-  appState.channels.forEach(c => names.set(c.id, c.title || c.id));
-  $("chFilter").innerHTML = `<option value="">All channels</option>` + [...names].sort((a, b) => a[1].localeCompare(b[1]))
+  const names = new Map(cards.map(s => [s.channel_id, s.channel]));
+  if (onInstagram()) (appState.instagram?.accounts || []).forEach(a => names.set(a.username, "@" + a.username));
+  else appState.channels.forEach(c => names.set(c.id, c.title || c.id));
+  $("chFilter").innerHTML = `<option value="">All ${onInstagram() ? "creators" : "channels"}</option>` + [...names].sort((a, b) => a[1].localeCompare(b[1]))
     .map(([id, t]) => `<option value="${id}" ${id === cur ? "selected" : ""}>${esc(t)}</option>`).join("");
 
   const sc = appState.scout || {};
   $("scoutScope").disabled = !!sc.running;
-  $("runScout").disabled = !!sc.running || !selectedScopes().length;
+  $("runScout").disabled = !!sc.running || !(onInstagram() || selectedScopes().length);
   $("runScout").textContent = sc.running ? "Scouting…" : "Run scout";
+  if (onInstagram()) renderInstagramInfo(); else renderYouTubeInfo();
+  $("filterCount").textContent = [onInstagram() ? "" : $("srcFilter").value, $("chFilter").value].filter(Boolean).length + activeRanges() || "";
+
+  renderChips();
+  const items = visible();
+  sel = Math.min(sel, Math.max(items.length - 1, 0));
+  $("grid").innerHTML = items.length ? items.map((s, i) => onInstagram() ? reelCard(s, i) : card(s, i)).join("") :
+    `<div class="empty" style="grid-column:1/-1"><h2>${tab === "New" ? "Nothing new to triage" : "Nothing here yet"}</h2>
+     ${tab !== "New" ? "" : onInstagram() ? instagramEmpty() : "Run the scout to pull fresh outliers from your watchlist and keyword searches."}</div>`;
+
+  $("sugBadge").textContent = onInstagram() ? "" : appState.suggested.length || "";
+  fitBar();
+  $("sugCount").textContent = appState.suggested.length;
+  renderWatchlist();
+  renderSuggested();
+  renderKeywords();
+  renderInstagramAccounts();
+}
+
+// The status line under the header, and the rules in the Filters panel
+function renderYouTubeInfo() {
+  const sc = appState.scout || {};
   const active = appState.channels.filter(c => c.active).length;
   const kws = appState.keywords.filter(k => k.active).length;
   $("statusLine").innerHTML = [
@@ -40,21 +64,6 @@ function renderPage() {
   $("rules").textContent = `${active} channels · ${kws} keywords · watchlist: last ${appState.lookback_days} days, `
     + `searches: last ${appState.search_days} days · `
     + `bar 3× at 300K+ subs, 5× at 100K+, 10× below`;
-  $("filterCount").textContent = [$("srcFilter").value, $("chFilter").value].filter(Boolean).length + activeRanges() || "";
-
-  renderChips();
-  const items = visible();
-  sel = Math.min(sel, Math.max(items.length - 1, 0));
-  $("grid").innerHTML = items.length ? items.map((s, i) => card(s, i)).join("") :
-    `<div class="empty" style="grid-column:1/-1"><h2>${tab === "New" ? "Nothing new to triage" : "Nothing here yet"}</h2>
-     ${tab === "New" ? "Run the scout to pull fresh outliers from your watchlist and keyword searches." : ""}</div>`;
-
-  $("sugBadge").textContent = appState.suggested.length || "";
-  fitBar();
-  $("sugCount").textContent = appState.suggested.length;
-  renderWatchlist();
-  renderSuggested();
-  renderKeywords();
 }
 
 function renderSuggested() {
@@ -117,14 +126,17 @@ function killedPill(s) {
     + `Disappears in ${left} day${left === 1 ? "" : "s"}</span>`;
 }
 
-function card(s, i) {
-  const ratio = s.score / s.min_score;
-  // Every card can move to any other state directly (Killed only goes back to New)
+// Every card can move to any other state directly (Killed only goes back to New)
+function cardActions(s) {
   const moves = s.status === "Killed" ? [["New", "", "Back to New", "U"]] : [
     ["Promoted", "p", "Promote", "P"], ["Parked", "l", "Park", "L"], ["Killed", "k", "Kill", "X"], ["New", "", "Back to New", "U"],
   ].filter(([st]) => st !== s.status);
-  const actions = moves.map(([st, cls, label, key]) =>
-    `<button class="${cls}" data-act="${st}">${label}<kbd>${key}</kbd></button>`).join("");
+  return `<div class="actions">` + moves.map(([st, cls, label, key]) =>
+    `<button class="${cls}" data-act="${st}">${label}<kbd>${key}</kbd></button>`).join("") + `</div>`;
+}
+
+function card(s, i) {
+  const ratio = s.score / s.min_score;
   return `<article class="card ${i === sel ? "sel" : ""}" data-id="${s.video_id}" data-i="${i}">
     <a class="thumb" href="${s.url}" target="_blank" rel="noopener">
       <img loading="lazy" src="https://i.ytimg.com/vi/${s.video_id}/mqdefault.jpg" alt="">
@@ -155,7 +167,7 @@ function card(s, i) {
         ${sourceTag(s)}
       </div>
     </div>
-    <div class="actions">${actions}</div>
+    ${cardActions(s)}
   </article>`;
 }
 
@@ -181,5 +193,5 @@ function renderWatchlist() {
 }
 
 async function setStatus(id, status) {
-  await api(`/api/signals/${id}`, { method: "POST", body: { status } });
+  await api(`/api/${onInstagram() ? "instagram/reels" : "signals"}/${id}`, { method: "POST", body: { status } });
 }

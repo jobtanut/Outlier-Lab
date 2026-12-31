@@ -9,6 +9,7 @@ suggested for the watchlist.
 Run:  /usr/bin/python3 server.py      then open http://localhost:8765
 Data: data/scout.db (SQLite, gitignored).
 """
+import html
 import json
 import os
 import re
@@ -17,16 +18,18 @@ import threading
 import time
 import urllib.error
 import urllib.parse
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from outlier_lab import competitors, discover, my_channel, youtube_auth
+from outlier_lab import competitors, discover, instagram, my_channel, youtube_auth
 from outlier_lab import outlier_filter as of
 
 ROOT = Path(__file__).resolve().parent
 # Env overrides exist for testing (e.g. a 90-day run into a throwaway db)
 DB_PATH = Path(os.environ.get("SCOUT_DB", ROOT / "data" / "scout.db"))
+IG_COVERS = DB_PATH.parent / "ig-covers"  # reel cover images, saved because Meta's links expire
 STATIC = ROOT / "static"
 HTML = STATIC / "html"           # the pages; shared parts in html/elements/
 INDEX = HTML / "index.html"   # "/": forwards old one-page links (/#ideas …) to their page
@@ -138,6 +141,33 @@ CREATE TABLE IF NOT EXISTS discovered (
     min_score REAL,
     last_checked TEXT,
     dismissed INTEGER DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS ig_accounts (
+    username TEXT PRIMARY KEY,
+    name TEXT,
+    followers INTEGER,
+    median_views REAL,
+    baseline_reels INTEGER,
+    active INTEGER DEFAULT 1,
+    last_checked TEXT,
+    error TEXT
+);
+CREATE TABLE IF NOT EXISTS ig_reels (
+    id TEXT PRIMARY KEY,
+    username TEXT,
+    caption TEXT,
+    url TEXT,
+    published_at TEXT,
+    views INTEGER,
+    likes INTEGER,
+    comments INTEGER,
+    score REAL,
+    median_views REAL,
+    followers INTEGER,
+    status TEXT DEFAULT 'New',
+    found TEXT,
+    updated TEXT,
+    killed_at TEXT
 );
 """
 # Columns added after the first version; added to existing databases on start
@@ -350,6 +380,142 @@ def daily_scheduler():
         time.sleep(60)
 
 
+# --- Instagram ---------------------------------------------------------------
+# Kept in its own tables (ig_accounts, ig_reels) so YouTube's cards, bars and pages never see it.
+
+def in_parallel(fn, items, progress, label):
+    """Yields (item, result, error) as each finishes, four at a time. A Stop drops what hasn't started."""
+    pool = ThreadPoolExecutor(4)
+    try:
+        jobs = {pool.submit(fn, item): item for item in items}
+        for i, job in enumerate(as_completed(jobs), 1):
+            try:
+                result, error = job.result(), None
+            except (instagram.MetaError, OSError) as e:
+                result, error = None, e
+            yield jobs[job], result, error
+            progress(f"{label} ({i}/{len(jobs)})", i / len(jobs))
+    finally:
+        pool.shutdown(wait=False, cancel_futures=True)
+
+
+def save_cover(reel):
+    f = IG_COVERS / f"{reel['id']}.jpg"
+    if f.exists() or not reel["thumbnail"] or not reel["id"].isdigit():
+        return
+    try:
+        data = instagram.picture(reel["thumbnail"])
+    except OSError:
+        return  # a card without a picture is still a card; the next scout tries again
+    if data:
+        IG_COVERS.mkdir(parents=True, exist_ok=True)
+        f.write_bytes(data)
+
+
+def save_reel(conn, r, account, stamp):
+    """Adds a reel that passes the bar. One already on the board gets fresh numbers, whatever its
+    score is now. Returns 1 if it's new."""
+    known = conn.execute("SELECT 1 FROM ig_reels WHERE id=?", (r["id"],)).fetchone()
+    if known:
+        conn.execute("UPDATE ig_reels SET views=?, likes=?, comments=?, score=?, median_views=?, followers=?, updated=?"
+                     " WHERE id=?", (r["views"], r["likes"], r["comments"], r["score"], r["median_views"],
+                                     account["followers"], stamp, r["id"]))
+        return 0
+    if r["score"] < instagram.PASS_BAR or conn.execute("SELECT 1 FROM forgotten WHERE video_id=?", (r["id"],)).fetchone():
+        return 0
+    conn.execute("INSERT INTO ig_reels (id, username, caption, url, published_at, views, likes, comments, score,"
+                 " median_views, followers, found, updated) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                 (r["id"], account["username"], r["caption"], r["url"], r["published_at"], r["views"], r["likes"],
+                  r["comments"], r["score"], r["median_views"], account["followers"], stamp, stamp))
+    return 1
+
+
+def scout_instagram(progress):
+    """Reads every active creator's latest posts and keeps the reels that beat their usual views."""
+    with db() as conn:
+        names = [r[0] for r in conn.execute("SELECT username FROM ig_accounts WHERE active = 1")]
+    if not names:
+        raise instagram.MetaError("Add Instagram creators in Sources first")
+    progress("Instagram: connecting…")
+    me = instagram.my_id()
+    added, failed, scanned = 0, [], 0
+    for name, account, error in in_parallel(lambda n: instagram.scan(n, me), names, progress, "Instagram: reading creators"):
+        stamp = now_iso()
+        if error:
+            if getattr(error, "code", None) in instagram.RATE_LIMITS:
+                raise error  # every later lookup would fail too
+            failed.append(name)
+            with write_lock, db() as conn:
+                conn.execute("UPDATE ig_accounts SET error=? WHERE username=?", (str(error), name))
+            continue
+        scanned += 1
+        with write_lock, db() as conn:
+            conn.execute("UPDATE ig_accounts SET name=?, followers=?, median_views=?, baseline_reels=?, last_checked=?,"
+                         " error=NULL WHERE username=?",
+                         (account["name"], account["followers"], account["median_views"], account["baseline_reels"],
+                          stamp, name))
+            added += sum(save_reel(conn, r, account, stamp) for r in account["reels"])
+            on_board = {r[0] for r in conn.execute("SELECT id FROM ig_reels WHERE username=?", (name,))}
+        with ThreadPoolExecutor(6) as pool:
+            list(pool.map(save_cover, [r for r in account["reels"] if r["id"] in on_board]))
+    if not scanned:
+        raise instagram.MetaError("Couldn't read any creator. See Sources for the reason")
+    message = (f"Instagram: {scanned} creator{'s' if scanned != 1 else ''} read, {added} new"
+               + (f", couldn't read {', '.join('@' + n for n in failed)}" if failed else ""))
+    with write_lock, db() as conn:
+        conn.execute("INSERT INTO kv (key, value, updated) VALUES ('ig_scout', ?, ?) ON CONFLICT(key) DO UPDATE"
+                     " SET value=excluded.value, updated=excluded.updated", (message, now_iso()))
+    return message
+
+
+def add_instagram_accounts(text):
+    """Checks each name with Meta before adding it, so typos and personal accounts are caught here."""
+    names = instagram.usernames_from(text)
+    if not names:
+        raise ValueError("Type an Instagram username")
+    if len(names) > 30:
+        raise ValueError("Add up to 30 at a time")
+    me = instagram.my_id()
+    added, problems = [], []
+    for name, found, error in in_parallel(lambda n: instagram.lookup(n, 1, me), names, lambda *a: None, ""):
+        if error:
+            problems.append(str(error))
+            continue
+        added.append(name)
+        with write_lock, db() as conn:
+            conn.execute("INSERT INTO ig_accounts (username, name, followers) VALUES (?, ?, ?) ON CONFLICT(username)"
+                         " DO UPDATE SET active=1, error=NULL, name=excluded.name, followers=excluded.followers",
+                         (name, found.get("name") or "", found.get("followers_count")))
+    if not added:
+        raise ValueError(". ".join(problems))
+    return {"message": f"Added {', '.join('@' + n for n in sorted(added))}", "problems": problems}
+
+
+def expire_reels():
+    """The same housekeeping as YouTube cards: New ones past OUTDATED_DAYS are killed, and killed ones
+    disappear KILL_EXPIRY_DAYS later (cover included) without coming back."""
+    with write_lock, db() as conn:
+        conn.execute("UPDATE ig_reels SET status='Killed', killed_at=? WHERE status='New'"
+                     f" AND julianday('now') - julianday(published_at) > {OUTDATED_DAYS}", (now_iso(),))
+        gone = conn.execute("SELECT id, killed_at FROM ig_reels WHERE status='Killed'"
+                            f" AND julianday('now') - julianday(killed_at) > {KILL_EXPIRY_DAYS}").fetchall()
+        conn.executemany("INSERT OR IGNORE INTO forgotten (video_id, killed_at) VALUES (?, ?)", [tuple(r) for r in gone])
+        conn.executemany("DELETE FROM ig_reels WHERE id=?", [(r["id"],) for r in gone])
+    for r in gone:
+        if r["id"].isdigit():
+            (IG_COVERS / f"{r['id']}.jpg").unlink(missing_ok=True)
+
+
+def instagram_state():
+    expire_reels()
+    with db() as conn:
+        last = conn.execute("SELECT value, updated FROM kv WHERE key='ig_scout'").fetchone()
+        return {"accounts": [dict(r) for r in conn.execute("SELECT * FROM ig_accounts ORDER BY username")],
+                "reels": [dict(r) for r in conn.execute("SELECT * FROM ig_reels ORDER BY score DESC")],
+                "bar": instagram.PASS_BAR, "days": instagram.CANDIDATE_DAYS,
+                "last_run": last["updated"] if last else None, "message": last["value"] if last else ""}
+
+
 # --- pasted videos -----------------------------------------------------------
 
 def video_id_from(text):
@@ -502,7 +668,6 @@ def video_deep(vid, peers, fresh=False):
     """Everything the video page needs beyond the saved channel data: launch curves for the video
     and its comparison set, its recent daily views, and its traffic sources and search terms.
     Peers' curves are fetched in parallel; after the first visit nearly all of it comes from cache."""
-    from concurrent.futures import ThreadPoolExecutor
     with db() as conn:
         mine = conn.execute("SELECT value FROM kv WHERE key='my_channel'").fetchone()
     published = {v["id"]: v["published"] for v in json.loads(mine[0]).get("videos", [])} if mine else {}
@@ -529,7 +694,6 @@ def video_deep(vid, peers, fresh=False):
 def first_week(fresh=False):
     """{video_id: [engaged views, subscribers gained, complete, views]} over each long-form video's first 7 days,
     read from the same cached launch curves the video page uses (first run: one call per video)."""
-    from concurrent.futures import ThreadPoolExecutor
     with db() as conn:
         mine = conn.execute("SELECT value FROM kv WHERE key='my_channel'").fetchone()
     published = {v["id"]: v["published"] for v in json.loads(mine[0]).get("videos", [])} if mine else {}
@@ -565,7 +729,6 @@ def retention_curve(vid, published, fresh=False):
 def hold30():
     """{video_id: % still watching at 30 seconds} for every long-form video. YouTube files a video
     under "above typical intros" at 50%+. First run fetches each curve (one call per video)."""
-    from concurrent.futures import ThreadPoolExecutor
     with db() as conn:
         mine = conn.execute("SELECT value FROM kv WHERE key='my_channel'").fetchone()
     vids = json.loads(mine[0]).get("videos", []) if mine else []
@@ -582,7 +745,6 @@ def hold30():
 
 def competitor_data(ids, fresh=False):
     """Public report for each competitor channel, cached for CACHE_HOURS, fetched in parallel."""
-    from concurrent.futures import ThreadPoolExecutor
     key = of.load_key()
     out, errors = [], {}
 
@@ -707,7 +869,7 @@ def state():
             " ORDER BY hits DESC, best_ratio DESC", (SUGGEST_MIN_HITS, SUGGEST_STRONG_RATIO))]
     return {"channels": channels, "signals": signals, "keywords": keywords, "suggested": suggested,
             "scout": scout_state, "lookback_days": LOOKBACK_DAYS, "search_days": discover.SEARCH_DAYS,
-            "kill_expiry_days": KILL_EXPIRY_DAYS}
+            "kill_expiry_days": KILL_EXPIRY_DAYS, "instagram": instagram_state()}
 
 
 # --- http ------------------------------------------------------------------
@@ -741,8 +903,8 @@ class Handler(BaseHTTPRequestHandler):
         n = int(self.headers.get("Content-Length") or 0)
         return json.loads(self.rfile.read(n) or b"{}")
 
-    def send_page(self, html, code=200):
-        body = html.encode()
+    def send_page(self, page, code=200):
+        body = page.encode()
         self.send_response(code)
         self.send_header("Content-Type", "text/html; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
@@ -772,6 +934,43 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_page(
                 f'<meta http-equiv="refresh" content="{2 if ok else 30};url=/">'
                 f'<body style="font:16px system-ui;padding:40px">{"✅" if ok else "⚠️"} {msg}</body>')
+        if url.path == "/instagram/check":
+            # Is the token good, and can other creators' posts be read with it?
+            lines, me = [], instagram.status()
+            if me["connected"]:
+                lines.append(f"✅ Connected as @{me['username']}")
+                try:
+                    t = instagram.access_test()
+                    lines.append(f"✅ Lookup works: read {t['posts']} posts from @{t['username']}, "
+                                 f"{t['reels_with_views']} of {t['reels']} reels with view counts")
+                except (instagram.MetaError, instagram.NotConnected) as e:
+                    lines.append(f"⚠️ {e}")
+                except OSError:
+                    lines.append("⚠️ Couldn't reach Meta")
+            else:
+                lines.append(f"⚠️ {me['reason']}")
+            return self.send_page('<meta charset="utf-8"><body style="font:16px system-ui;padding:40px">'
+                                  + "".join(f"<p>{html.escape(x)}</p>" for x in lines) + "</body>")
+        if url.path == "/api/instagram":
+            return self.send_json(instagram.status())
+        if url.path == "/api/instagram/lookup":
+            # ?username=natgeo → that account's followers and latest posts
+            try:
+                return self.send_json(instagram.lookup(urllib.parse.parse_qs(url.query).get("username", [""])[0]))
+            except (instagram.MetaError, instagram.NotConnected) as e:
+                return self.send_json({"error": str(e)}, 400)
+        cover = re.fullmatch(r"/ig-cover/(\d+)\.jpg", url.path)
+        if cover:
+            f = IG_COVERS / f"{cover.group(1)}.jpg"
+            if not f.is_file():
+                return self.send_json({"error": "not found"}, 404)
+            body = f.read_bytes()
+            self.send_response(200)
+            self.send_header("Content-Type", "image/jpeg")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "max-age=604800")
+            self.end_headers()
+            return self.wfile.write(body)
         if url.path == "/api/youtube":
             return self.send_json(youtube_auth.status())
         if url.path == "/api/mychannel/retention":
@@ -902,6 +1101,33 @@ class Handler(BaseHTTPRequestHandler):
                 n = kill_outdated(status)
                 return self.send_json({**state(), "message": f"Killed {n} outdated {status} cards"})
 
+            if parts == ["api", "instagram", "scout"]:
+                if scout_state["running"]:
+                    return self.send_json({"error": "Wait for the current run to finish"}, 400)
+                scout_state.update(running=True, error=None, progress=0, cancel=False, message="Instagram: starting…",
+                                   job="instagram")
+                threading.Thread(target=job_thread, args=(scout_instagram,), daemon=True).start()
+                return self.send_json(state())
+
+            if parts == ["api", "instagram", "accounts"]:
+                result = add_instagram_accounts(self.body().get("input", ""))
+                return self.send_json({**state(), **result})
+
+            if parts[:3] == ["api", "instagram", "accounts"] and len(parts) == 4:
+                with write_lock, db() as conn:
+                    conn.execute("UPDATE ig_accounts SET active=? WHERE username=?",
+                                 (int(bool(self.body().get("active"))), parts[3]))
+                return self.send_json(state())
+
+            if parts[:3] == ["api", "instagram", "reels"] and len(parts) == 4:
+                status = self.body().get("status")
+                if status not in STATUSES:
+                    return self.send_json({"error": "bad status"}, 400)
+                with write_lock, db() as conn:
+                    conn.execute("UPDATE ig_reels SET status=?, killed_at=? WHERE id=?",
+                                 (status, now_iso() if status == "Killed" else None, parts[3]))
+                return self.send_json(state())
+
             if parts == ["api", "stop"]:
                 if scout_state["running"]:
                     scout_state.update(cancel=True, message="Stopping after the current step…")
@@ -975,6 +1201,10 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_DELETE(self):
         parts = self.path.strip("/").split("/")
+        if parts[:3] == ["api", "instagram", "accounts"] and len(parts) == 4:
+            with write_lock, db() as conn:  # their cards stay, as with YouTube channels
+                conn.execute("DELETE FROM ig_accounts WHERE username=?", (parts[3],))
+            return self.send_json(state())
         table = {"channels": "channels", "keywords": "keywords"}.get(parts[1] if len(parts) == 3 else "")
         if parts[0] == "api" and table:
             with write_lock, db() as conn:

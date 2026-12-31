@@ -13,6 +13,10 @@
 <header>
   <div class="bar">
     <h1 class="page-title">Ideas</h1>
+    <div class="tabs platform" id="platform" role="group" aria-label="Platform">
+      <button class="tab" data-platform="youtube">YouTube</button>
+      <button class="tab" data-platform="instagram">Instagram</button>
+    </div>
         <div class="tabs" id="tabs"></div>
     <div class="run">
       <button class="btn primary" id="runScout">Run scout</button>
@@ -53,7 +57,7 @@
           <option value="newest">Newest</option>
         </select>
       </label>
-      <label class="field"><span>Source</span>
+      <label class="field" data-only="youtube"><span>Source</span>
         <select class="ctl" id="srcFilter">
           <option value="">All</option>
           <option value="Watchlist">Watchlist</option>
@@ -62,10 +66,10 @@
           <option value="Manual">Added by link</option>
         </select>
       </label>
-      <label class="field"><span>Channel</span><select class="ctl" id="chFilter"></select></label>
+      <label class="field"><span id="chLabel">Channel</span><select class="ctl" id="chFilter"></select></label>
     </div>
     <div class="prow">
-      <span class="flabel">Subs</span>
+      <span class="flabel" id="subsLabel">Subs</span>
       <div class="chips" id="subsChips"></div>
       <div class="range">
         <input class="ctl" id="subsMin" placeholder="Min e.g. 50K" inputmode="decimal" aria-label="Minimum subscribers">
@@ -77,7 +81,7 @@
         <input class="ctl" id="subsMax" placeholder="Max e.g. 1M" inputmode="decimal" aria-label="Maximum subscribers">
       </div>
     </div>
-    <div class="prow">
+    <div class="prow" data-only="youtube">
       <span class="flabel">Length</span>
       <div class="chips" id="lenChips"></div>
       <div class="range">
@@ -121,7 +125,7 @@
 </div>
 <div class="scrim" id="scrim"></div>
 <aside class="drawer" id="drawer" aria-label="Channels and keywords">
-  <header><h3>Channels &amp; keywords</h3><button class="btn" id="closeWatch">Close</button></header>
+  <header><h3 id="drawerTitle">Channels &amp; keywords</h3><button class="btn" id="closeWatch">Close</button></header>
   <div class="dtabs" id="dtabs">
     <button class="tab on" data-dtab="watch">Watchlist</button>
     <button class="tab" data-dtab="sug">Suggested<b id="sugCount">0</b></button>
@@ -136,6 +140,15 @@
       <div class="msg" id="addMsg"></div>
     </form>
     <div class="list" id="chList"></div>
+  </section>
+  <section data-panel="ig" hidden>
+    <form class="add" id="igForm">
+      <input class="ctl" id="igInput" placeholder="@username or profile link" autocapitalize="off" spellcheck="false">
+      <button class="btn primary" type="submit" id="igAdd">Add</button>
+      <div class="msg" id="igMsg"></div>
+    </form>
+    <p class="hint">Add several at once with spaces or commas. Business and Creator accounts only: Meta doesn't share personal ones.</p>
+    <div class="list" id="igList"></div>
   </section>
   <section data-panel="sug" hidden>
     <div class="panel-h">Suggested channels <button type="button" class="info" data-info="Channels outside your watchlist that search found with 2+ outliers, or one at 2× its bar or more." aria-label="Info: Channels outside your watchlist that search found with 2+ outliers, or one at 2× its bar or more.">i</button></div>
@@ -161,11 +174,13 @@
 </aside>
 
 <!--#include scripts-first-->
+<script src="/js/ideas/platform.js"></script>
 <script src="/js/ideas/filters.js"></script>
 <script src="/js/ideas/audience-fit.js"></script>
 <script src="/js/ideas/cards.js"></script>
 <script src="/js/ideas/controls.js"></script>
 <script src="/js/ideas/drawer.js"></script>
+<script src="/js/ideas/instagram.js"></script>
 <!--#include scripts-last-->
 </body>
 </html>

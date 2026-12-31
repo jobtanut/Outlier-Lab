@@ -14,7 +14,7 @@ No build step. Each sidebar section is its own HTML page that loads only the CSS
 | | `/channel#video/<id>` | | `js/pages/video.js` |
 | Competitors | `/competitors` | `html/competitors.html` | `js/competitors/list.js` |
 | | `/competitors#<channel id>` | | `js/competitors/channel.js` |
-| Ideas | `/ideas` (`#sources` opens the Sources drawer) | `html/ideas.html` | `js/ideas/*.js` (the outlier scout) |
+| Ideas | `/ideas` (`#sources` opens the Sources drawer; `#youtube` / `#instagram` open one platform) | `html/ideas.html` | `js/ideas/*.js` (the outlier scout; `platform.js` holds which platform is showing, `instagram.js` everything only Instagram has) |
 | Packaging | `/packaging` | `html/packaging.html` | `js/pages/packaging.js` + `css/packaging.css` (up to 3 thumbnail/title variants in a mock YouTube feed of your Promoted outliers: home, search, up next, mobile; nothing saved) |
 
 `html/index.html` (`/`) only forwards: old one-page links like `/#channel/videos` or `/#ideas` land on the page they now live on, and anything else goes to the Dashboard.
@@ -72,6 +72,13 @@ Everything counts **engaged views** (`ev(x)` in `channel/data.js`). Plain views 
 - Scout and competitor scores on videos published after 24 Aug 2026 carry a ≈ until 20 Feb 2027, because their baselines mix both view counts.
 - Competitor scores and your row on the Competitors pages use the same maths: plain views ÷ the median of that channel's earlier uploads (`of.median_score`; yours is `score_public`). Plain views because that's all public data offers. The scout alone keeps the mean, since its 3×/5×/10× pass bars were set against it.
 - Noise band (`NOISE` in `channel/data.js`): a video is only flagged for CTR or retention when it misses your own bar by more than 10% (for CTR, or two standard errors at its impressions if wider). Anything inside the band is "In line".
+
+## Instagram
+
+- The Ideas page's YouTube / Instagram switch sets `platform`; `boardCards()` gives the current platform's cards in one shape, so tabs, filters, sorting and shortcuts are shared.
+- **Score**: a reel's views ÷ the median views of up to 30 of the creator's reels posted before it (`score_reels` in `outlier_lab/instagram.py`). The bar is 3× for every creator (`PASS_BAR`). Reels under 3 days old can pass but never count towards a baseline, and a reel with fewer than 10 earlier ones isn't scored.
+- Reels only. Carousels have no view counts, and Meta gives no reel length.
+- Creators and reels live in their own tables (`ig_accounts`, `ig_reels`), so no YouTube page sees them. Covers are saved in `data/ig-covers/` because Meta's image links expire.
 
 ## CSS
 
