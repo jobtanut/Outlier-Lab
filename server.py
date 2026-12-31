@@ -622,7 +622,7 @@ def refresh_my_channel(progress, sections=my_channel.SECTIONS):
 CACHE_HOURS = 20   # deep-dive data older than this is fetched again
 
 
-def cached(key, fetch, fresh=False):
+def cached(key, fetch, fresh=False, hours=CACHE_HOURS):
     """kv-backed cache for deep-dive pieces. `fetch` returns (value, permanent): a permanent value
     (a launch curve whose 90 days are over) is never fetched again."""
     with db() as conn:
@@ -630,7 +630,7 @@ def cached(key, fetch, fresh=False):
     if row and not fresh:
         saved = json.loads(row[0])
         age = datetime.now(timezone.utc) - datetime.fromisoformat(row[1])
-        if saved.get("permanent") or age < timedelta(hours=CACHE_HOURS):
+        if saved.get("permanent") or age < timedelta(hours=hours):
             return saved["value"]
     value, permanent = fetch()
     with write_lock, db() as conn:
@@ -994,6 +994,13 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json({"error": "bad video id"}, 400)
             try:
                 return self.send_json(video_deep(vid, peers, fresh="fresh" in q))
+            except Exception as e:
+                return self.send_json({"error": api_error(e)}, 400)
+        if url.path == "/api/mychannel/subs":
+            # The Live count view: YouTube's rounded count now, plus the exact total from Analytics (re-read hourly)
+            try:
+                public = youtube_auth.my_channel()[2]
+                return self.send_json({"public": public, **cached("subs_counted", lambda: (my_channel.subs_counted(), False), hours=1)})
             except Exception as e:
                 return self.send_json({"error": api_error(e)}, 400)
         if url.path == "/api/mychannel/firstweek":

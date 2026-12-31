@@ -237,6 +237,20 @@ def build(key, progress=lambda msg, frac=None: None, sections=SECTIONS, previous
     return out
 
 
+def subs_counted():
+    """The exact subscriber total as far as Analytics has counted (it runs 2-3 days behind), and the net
+    change on each of the last 7 counted days. YouTube's own count is rounded down to 3 digits."""
+    today = date.today()
+    rows = report((today - timedelta(days=14)).isoformat(), today.isoformat(),
+                  "subscribersGained,subscribersLost", dimensions="day", sort="day")
+    if not rows:
+        return {"counted": None, "through": None, "days": []}
+    through = rows[-1]["day"]
+    total = report(SINCE, through, "subscribersGained,subscribersLost")[0]
+    return {"counted": total["subscribersGained"] - total["subscribersLost"], "through": through,
+            "days": [[r["day"], r["subscribersGained"] - r["subscribersLost"]] for r in rows[-7:]]}
+
+
 def retention(video_id, published=SINCE):
     """Audience retention curve for one of your videos: share of viewers still watching at
     each point (0 = start, 1 = end), plus how that compares with similar-length videos on

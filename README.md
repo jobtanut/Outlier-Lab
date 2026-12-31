@@ -27,6 +27,7 @@ Runs entirely on your machine. No accounts, no hosting, no third-party services:
 - **My channel (optional, read-only Google sign-in):**
   - your own videos through the same formula
   - average view duration, retention %, subscribers gained, and CTR (via the Reporting API)
+  - a live subscriber count, estimated from YouTube's rounded count and your exact Analytics total
   - an audience profile: viewer search terms, traffic sources, **channels your viewers also watch**, age, gender and countries
 - **Audience fit + "For you" ranking:** every outlier gets a 0–100 fit score from your own data (search demand, your proven topics and formats, audience channel overlap), with the reasons shown on hover.
 - **Responsive, one-line header**; light and dark themes.

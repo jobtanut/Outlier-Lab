@@ -9,9 +9,21 @@
 @media (max-width: 760px) { .app { grid-template-columns: 60px minmax(0, 1fr); } .nav a { width: 48px; } .nav a span { display: none; } }
 
 /* the menu across the top of every Channel page */
-.subnav { align-self: start; justify-self: start; }
-.subnav .tab { text-decoration: none; font-size: 13px; }
+.subnav { align-self: start; justify-self: start; min-width: 0; max-width: 100%; overflow-x: auto; scrollbar-width: none; }  /* scrolls sideways on a phone */
+.subnav::-webkit-scrollbar { display: none; }
+.subnav .tab { text-decoration: none; font-size: 13px; white-space: nowrap; }
 .subnav .tab:hover:not(.on) { color: var(--text); }
+
+/* Channel → Live count */
+.live { display: grid; justify-items: center; gap: 16px; padding: 48px 20px; text-align: center; }
+.live-label { display: flex; align-items: center; gap: 8px; color: var(--muted); font-weight: 600; }
+.live-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--good); }
+.live-dot.off { background: var(--bad); }
+.live-n { font-size: clamp(48px, 14vw, 144px); font-weight: 750; line-height: 1; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+.live-goal { width: min(480px, 100%); }
+.live-bar { height: 8px; border-radius: 8px; background: var(--surface-2); overflow: hidden; }
+.live-bar i { display: block; height: 100%; border-radius: 8px; background: var(--highlight); }
+.live-ends { display: flex; justify-content: space-between; margin-top: 8px; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 
 /* dashboard: fresh ideas */
 .idea-strip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }

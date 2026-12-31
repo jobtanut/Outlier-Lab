@@ -8,6 +8,7 @@ No build step. Each sidebar section is its own HTML page that loads only the CSS
 | :--- | :--- | :--- | :--- |
 | Dashboard | `/dashboard` | `html/dashboard.html` | `js/pages/dashboard.js` (health score, "Do this next", competitor moves, fresh ideas) |
 | Channel | `/channel` (Overview) | `html/channel.html` | `js/pages/channel-overview.js` |
+| | `/channel#live` | | `js/pages/live.js` (subscriber count now, checked every minute while open) |
 | | `/channel#videos` | | `js/pages/videos.js` |
 | | `/channel#deep` | | `js/pages/deep.js` (first 7 days, trends, topics, packaging, timing) |
 | | `/channel#audience` | | `js/pages/audience.js` |
@@ -53,6 +54,7 @@ Competitors are one group of the Ideas watchlist (Direct by default; switch it o
 | `myChannel` | Your channel's data from `/api/mychannel` |
 | `PAGE`, `view`, `openVideoId` | Which page this is, which view of it is open, and which video on the video page |
 | `deepDive` | The open video's launch curves, traffic and recent views |
+| `liveSubs` | Public and exact subscriber counts for the Live count view |
 | `retention` | The open video's retention curve |
 | `firstWeek` | First 7 days for every video: `[engaged views, subs, complete, plain views]` |
 | `HOLD` | % still watching at 30 seconds, per video (`hold30(x)`) |
