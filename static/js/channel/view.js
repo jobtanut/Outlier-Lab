@@ -17,6 +17,8 @@ function renderMeView() {
   if (view === "packaging" && $("thumbLab")) return;
   const d = diagnose();
   v.innerHTML = (PAGE === "channel" ? channelMenu() : "") + PAGES[view](d);
+  const nav = v.querySelector(".subnav"), on = nav?.querySelector(".on");   // on a phone the menu scrolls: keep the open tab in sight
+  if (on) nav.scrollLeft = on.offsetLeft - nav.offsetLeft - (nav.clientWidth - on.offsetWidth) / 2;
   drawCharts(d);
   if (view === "packaging") drawThumbStage();
 }

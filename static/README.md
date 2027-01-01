@@ -10,6 +10,7 @@ No build step. Each sidebar section is its own HTML page that loads only the CSS
 | Channel | `/channel` (Overview) | `html/channel.html` | `js/pages/channel-overview.js` |
 | | `/channel#live` | | `js/pages/live.js` (subscriber count now, checked every minute while open) |
 | | `/channel#videos` | | `js/pages/videos.js` |
+| | `/channel#repackaging` | | `js/pages/repackaging.js` (title and thumbnail changes, and whether CTR moved) |
 | | `/channel#deep` | | `js/pages/deep.js` (first 7 days, trends, topics, packaging, timing) |
 | | `/channel#audience` | | `js/pages/audience.js` |
 | | `/channel#video/<id>` | | `js/pages/video.js` |
@@ -55,6 +56,7 @@ Competitors are one group of the Ideas watchlist (Direct by default; switch it o
 | `PAGE`, `view`, `openVideoId` | Which page this is, which view of it is open, and which video on the video page |
 | `deepDive` | The open video's launch curves, traffic and recent views |
 | `liveSubs` | Public and exact subscriber counts for the Live count view |
+| `repack` | Repackaging: logged changes with verdicts, and which videos could be judged now |
 | `retention` | The open video's retention curve |
 | `firstWeek` | First 7 days for every video: `[engaged views, subs, complete, plain views]` |
 | `HOLD` | % still watching at 30 seconds, per video (`hold30(x)`) |

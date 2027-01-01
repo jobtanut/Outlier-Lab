@@ -4,13 +4,13 @@
 
 // ---------- pages ----------
 //   /dashboard                     Dashboard
-//   /channel  #live #videos #deep #audience #video/<id>    Channel and its tabs
+//   /channel  #live #videos #repackaging #deep #audience #video/<id>    Channel and its tabs
 //   /competitors  #<UC id>         all competitors, or one channel
 //   /ideas  (#sources opens the Sources drawer)      the outlier scout
 //   /packaging                     test thumbnail/title variants in a mock YouTube feed
 const PAGE = document.body.dataset.page;
 const PAGE_NAMES = { dash: "Dashboard", channel: "Channel", competitors: "Competitors", ideas: "Ideas", packaging: "Packaging" };
-const CHANNEL_TABS = { overview: "Overview", live: "Live count", videos: "Videos", deep: "Deep analysis", audience: "Audience" };
+const CHANNEL_TABS = { overview: "Overview", live: "Live count", videos: "Videos", repackaging: "Repackaging", deep: "Deep analysis", audience: "Audience" };
 
 // The hash picks the view inside a page (Channel's tabs, one video, one competitor)
 function route() {

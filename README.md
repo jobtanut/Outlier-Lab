@@ -27,6 +27,7 @@ Runs entirely on your machine. No accounts, no hosting, no third-party services:
 - **My channel (optional, read-only Google sign-in):**
   - your own videos through the same formula
   - average view duration, retention %, subscribers gained, and CTR (via the Reporting API)
+  - a repackaging log: notices new titles and thumbnails, and judges whether CTR moved afterwards
   - a live subscriber count, estimated from YouTube's rounded count and your exact Analytics total
   - an audience profile: viewer search terms, traffic sources, **channels your viewers also watch**, age, gender and countries
 - **Audience fit + "For you" ranking:** every outlier gets a 0–100 fit score from your own data (search demand, your proven topics and formats, audience channel overlap), with the reasons shown on hover.
@@ -157,6 +158,7 @@ outlier_lab/
   discover.py                Topic and format search: cheap pre-filter, then the real gate
   instagram.py               Instagram: creator lookups and reel scores
   my_channel.py              Your own channel: videos, Analytics, Reporting (CTR), audience profile
+  repackaging.py             Your title and thumbnail changes: notices them, judges CTR before and after
   youtube_auth.py            Read-only Google OAuth (sign-in, token refresh)
 static/index.html            The entire UI (vanilla JS + CSS, no build step)
 data/                        Your local database lives here (gitignored)
@@ -183,6 +185,7 @@ python3 -m outlier_lab.outlier_filter --lookback 90 UCxxxxxxxxxxxxxxxxxxxxxx UCy
 
 - **No recent-video comparison:** the YouTube API only gives *current* views, so a video under 7 days old can't be compared fairly and is skipped.
 - **CTR delay:** CTR comes from the Reporting API as daily files. The first file appears ~24–48 hours after the report job is created.
+- **Repackaging verdicts are before-and-after, not A/B tests:** in testing, about 1 in 10 verdicts on untouched videos wrongly said better or worse. Small lifts and low-traffic videos can't be judged.
 - **Topic clusters are keyword lists:** audience fit misses phrasings that aren't in them.
 - **No trending:** YouTube's trending lists are almost all videos under 7 days old, so they're not used as a source.
 

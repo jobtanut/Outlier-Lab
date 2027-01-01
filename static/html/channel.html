@@ -23,6 +23,19 @@
 </div>
 </div>
 
+<!-- Repackaging: add or correct a change (js/pages/repackaging.js). Outside #meView, so a redraw can't wipe it -->
+<dialog class="rp-dialog" id="rpDialog" aria-labelledby="rpTitle">
+  <form method="dialog" id="rpForm">
+    <h2 id="rpTitle">Add a change</h2>
+    <label id="rpVideoRow">Video <select class="ctl" id="rpVideo"></select></label>
+    <label>Day you changed it <input class="ctl" type="date" id="rpDate" required></label>
+    <label>What changed <select class="ctl" id="rpWhat"><option value="thumbnail">Thumbnail</option><option value="title">Title</option><option value="both">Both</option></select></label>
+    <label id="rpOldRow">Old title, if it changed <input class="ctl" id="rpOld" maxlength="100" autocomplete="off"></label>
+    <p class="rp-error" id="rpError" role="alert" hidden></p>
+    <div class="rp-actions"><button class="btn" type="button" id="rpCancel">Cancel</button><button class="btn primary" type="submit">Save</button></div>
+  </form>
+</dialog>
+
 <!--#include overlays-->
 <!--#include scripts-first-->
 <script src="/js/channel/view.js"></script>
@@ -31,6 +44,7 @@
 <script src="/js/pages/channel-overview.js"></script>
 <script src="/js/pages/live.js"></script>
 <script src="/js/pages/videos.js"></script>
+<script src="/js/pages/repackaging.js"></script>
 <script src="/js/pages/audience.js"></script>
 <script src="/js/pages/video.js"></script>
 <script src="/js/pages/deep.js"></script>

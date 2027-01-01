@@ -103,6 +103,7 @@ function videoPageHTML() {
     <div><h2>${esc(x.title)}</h2><div class="vmeta"><span>${x.published}</span><span>${dur(x.seconds)}</span>
       ${x.topic ? `<span class="pill strong">${esc(x.topic)}</span>` : ""}
       ${x.diag ? `<span class="pill diag-${x.diag}" title="${DIAG[x.diag].tip}">${DIAG[x.diag].label}</span>` : ""}
+      ${repackagedPill(x.id)}
       <a href="https://studio.youtube.com/video/${x.id}/analytics" target="_blank" rel="noopener">Studio ↗</a>
       <a href="${x.url}" target="_blank" rel="noopener">YouTube ↗</a></div></div>
     <button class="rbtn ${loading ? "busy" : ""}" data-deep-fresh title="Fetch this video's curves, traffic and retention again"><span>↻</span> Refresh</button></div>

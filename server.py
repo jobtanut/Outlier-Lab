@@ -19,17 +19,18 @@ import time
 import urllib.error
 import urllib.parse
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from outlier_lab import competitors, discover, instagram, my_channel, youtube_auth
+from outlier_lab import competitors, discover, instagram, my_channel, repackaging, youtube_auth
 from outlier_lab import outlier_filter as of
 
 ROOT = Path(__file__).resolve().parent
 # Env overrides exist for testing (e.g. a 90-day run into a throwaway db)
 DB_PATH = Path(os.environ.get("SCOUT_DB", ROOT / "data" / "scout.db"))
 IG_COVERS = DB_PATH.parent / "ig-covers"  # reel cover images, saved because Meta's links expire
+PACK_THUMBS = DB_PATH.parent / "my-thumbs"  # every version of your thumbnails, so the old one can be shown after a change
 STATIC = ROOT / "static"
 HTML = STATIC / "html"           # the pages; shared parts in html/elements/
 INDEX = HTML / "index.html"   # "/": forwards old one-page links (/#ideas …) to their page
@@ -90,6 +91,15 @@ KINDS = ("topic", "format")
 SOURCE_FOR_KIND = {"topic": "Search", "format": "Format"}
 
 SCHEMA = """
+CREATE TABLE IF NOT EXISTS packaging_changes (
+    id INTEGER PRIMARY KEY,
+    video_id TEXT NOT NULL,
+    what TEXT NOT NULL,          -- title / thumbnail / both
+    since TEXT NOT NULL,         -- first day that may already be mixed: days before it are "before"
+    changed_on TEXT NOT NULL,    -- last day that may be mixed: days after it are "after"
+    old_title TEXT, new_title TEXT, old_thumb TEXT, new_thumb TEXT,
+    source TEXT NOT NULL         -- auto (noticed by a refresh) / manual
+);
 CREATE TABLE IF NOT EXISTS channels (
     id TEXT PRIMARY KEY,
     title TEXT,
@@ -615,9 +625,98 @@ def refresh_my_channel(progress, sections=my_channel.SECTIONS):
         conn.execute("INSERT INTO kv (key, value, updated) VALUES ('my_channel', ?, ?)"
                      " ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated=excluded.updated",
                      (json.dumps(data, ensure_ascii=False), now_iso()))
+    noticed = ""
+    if "videos" in sections and "videos" not in data["errors"]:
+        progress("My channel: checking titles and thumbnails", 0.99)
+        try:
+            n = log_packaging_changes(data["videos"])
+            noticed = f". Noticed {n} repackaged video{'s' if n > 1 else ''}" if n else ""
+        except Exception as e:  # the refresh itself is already saved
+            print("Couldn't check for new titles and thumbnails:", e, flush=True)
     failed = [n for n in sections if n in data["errors"]]
     what = "everything" if len(sections) == len(my_channel.SECTIONS) else ", ".join(n.replace("_", " ") for n in sections)
-    return f"My channel: refreshed {what}" + (f" ({', '.join(failed)} unavailable)" if failed else "")
+    return f"My channel: refreshed {what}" + (f" ({', '.join(failed)} unavailable)" if failed else "") + noticed
+
+
+# --- repackaging: your title and thumbnail changes, and whether they worked ---
+
+def log_packaging_changes(videos):
+    """Compare titles and thumbnails with the last saved copy and log what's new. Returns how many.
+    The first run only saves the copy."""
+    with db() as conn:
+        row = conn.execute("SELECT value FROM kv WHERE key='packaging_seen'").fetchone()
+    last = json.loads(row[0]) if row else {"day": None, "videos": {}}
+    day = repackaging.today()
+    now = repackaging.snapshot(videos, PACK_THUMBS, last["videos"])
+    changes = repackaging.find_changes(last["videos"], now)
+    with write_lock, db() as conn:
+        for c in changes:
+            # Already logged since the last look (by hand, or title first and thumbnail next): complete that entry
+            same = conn.execute("SELECT * FROM packaging_changes WHERE video_id=? AND changed_on>=? ORDER BY id DESC",
+                                (c["video_id"], last["day"])).fetchone()
+            if same:
+                # By hand you choose what changed; two automatic finds add up to "both"
+                what = same["what"] if same["source"] == "manual" or same["what"] == c["what"] else "both"
+                conn.execute("UPDATE packaging_changes SET what=?, old_title=COALESCE(old_title, ?), new_title=?,"
+                             " old_thumb=COALESCE(old_thumb, ?), new_thumb=?, changed_on=? WHERE id=?",
+                             (what, c["old_title"], c["new_title"], c["old_thumb"], c["new_thumb"],
+                              same["changed_on"] if same["source"] == "manual" else day, same["id"]))
+            else:
+                conn.execute("INSERT INTO packaging_changes (video_id, what, since, changed_on, old_title, new_title,"
+                             " old_thumb, new_thumb, source) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'auto')",
+                             (c["video_id"], c["what"], last["day"], day, c["old_title"], c["new_title"],
+                              c["old_thumb"], c["new_thumb"]))
+        seen = {"day": day, "started": last.get("started") or day, "videos": {**last["videos"], **now}}
+        conn.execute("INSERT INTO kv (key, value, updated) VALUES ('packaging_seen', ?, ?)"
+                     " ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated=excluded.updated",
+                     (json.dumps(seen, ensure_ascii=False), now_iso()))
+    return len(changes)
+
+
+def packaging_state():
+    """Everything the Repackaging page shows: each change with its verdict, and which videos could be judged now."""
+    with db() as conn:
+        kv = {k: json.loads(v) for k, v in conn.execute(
+            "SELECT key, value FROM kv WHERE key IN ('my_channel', 'reach_days', 'packaging_seen')")}
+        changes = [dict(r) for r in conn.execute("SELECT * FROM packaging_changes ORDER BY changed_on DESC, id DESC")]
+    reach, seen = kv.get("reach_days", {}), kv.get("packaging_seen", {})
+    published = {v["id"]: v["published"] for v in kv.get("my_channel", {}).get("videos", [])}
+    out = [{**c, **repackaging.judge(c, changes, reach, published)} for c in changes]
+    busy = {c["video_id"] for c in out if not c["done"]}
+    return {"changes": out, "outlook": repackaging.outlook(reach, published, busy),
+            "through": max(reach, default=None), "started": seen.get("started")}
+
+
+def save_packaging_change(b, change_id=None):
+    """Add a change by hand, or correct one (date and what changed)."""
+    day, what = str(b.get("date", "")), b.get("what")
+    try:
+        day = date.fromisoformat(day).isoformat()
+    except ValueError:
+        raise ValueError("Pick the day you made the change")
+    if day > datetime.now(LOCAL_TZ).date().isoformat():
+        raise ValueError("That day hasn't happened yet")
+    if what not in ("title", "thumbnail", "both"):
+        raise ValueError("Say what changed: title, thumbnail or both")
+    # Your day and YouTube's Pacific day overlap, so the day before is mixed too
+    since = repackaging.shift(day, -1)
+    with write_lock, db() as conn:
+        if change_id is not None:
+            if not conn.execute("UPDATE packaging_changes SET what=?, since=?, changed_on=? WHERE id=?",
+                                (what, since, day, change_id)).rowcount:
+                raise ValueError("That change is no longer in the log")
+            return
+        kv = {k: json.loads(v) for k, v in conn.execute(
+            "SELECT key, value FROM kv WHERE key IN ('my_channel', 'packaging_seen')")}
+        video = next((v for v in kv.get("my_channel", {}).get("videos", []) if v["id"] == b.get("video_id")), None)
+        if not video:
+            raise ValueError("Pick one of your videos")
+        if day < video["published"]:
+            raise ValueError("That's before the video was published")
+        seen = kv.get("packaging_seen", {}).get("videos", {}).get(video["id"], {})
+        conn.execute("INSERT INTO packaging_changes (video_id, what, since, changed_on, old_title, new_title,"
+                     " new_thumb, source) VALUES (?, ?, ?, ?, ?, ?, ?, 'manual')",
+                     (video["id"], what, since, day, (b.get("old_title") or "").strip() or None, video["title"], seen.get("thumb")))
 
 
 CACHE_HOURS = 20   # deep-dive data older than this is fetched again
@@ -912,6 +1011,15 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def send_jpeg(self, path):
+        body = path.read_bytes()
+        self.send_response(200)
+        self.send_header("Content-Type", "image/jpeg")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "max-age=604800")
+        self.end_headers()
+        self.wfile.write(body)
+
     def do_GET(self):
         url = urllib.parse.urlparse(self.path)
         if url.path == "/oauth/start":
@@ -965,13 +1073,13 @@ class Handler(BaseHTTPRequestHandler):
             f = IG_COVERS / f"{cover.group(1)}.jpg"
             if not f.is_file():
                 return self.send_json({"error": "not found"}, 404)
-            body = f.read_bytes()
-            self.send_response(200)
-            self.send_header("Content-Type", "image/jpeg")
-            self.send_header("Content-Length", str(len(body)))
-            self.send_header("Cache-Control", "max-age=604800")
-            self.end_headers()
-            return self.wfile.write(body)
+            return self.send_jpeg(f)
+        thumb = re.fullmatch(r"/my-thumb/([\w-]{11}-[0-9a-f]{12})\.jpg", url.path)
+        if thumb:
+            f = PACK_THUMBS / f"{thumb.group(1)}.jpg"
+            return self.send_jpeg(f) if f.is_file() else self.send_json({"error": "not found"}, 404)
+        if url.path == "/api/repackaging":
+            return self.send_json(packaging_state())
         if url.path == "/api/youtube":
             return self.send_json(youtube_auth.status())
         if url.path == "/api/mychannel/retention":
@@ -1088,6 +1196,10 @@ class Handler(BaseHTTPRequestHandler):
             if parts == ["api", "youtube", "disconnect"]:
                 youtube_auth.disconnect()
                 return self.send_json(youtube_auth.status())
+
+            if parts[:2] == ["api", "repackaging"] and len(parts) in (2, 3):
+                save_packaging_change(self.body(), parts[2] if len(parts) == 3 else None)
+                return self.send_json(packaging_state())
 
             if parts == ["api", "mychannel", "refresh"]:
                 b = self.body()
@@ -1213,6 +1325,10 @@ class Handler(BaseHTTPRequestHandler):
             with write_lock, db() as conn:  # their cards stay, as with YouTube channels
                 conn.execute("DELETE FROM ig_accounts WHERE username=?", (parts[3],))
             return self.send_json(state())
+        if parts[:2] == ["api", "repackaging"] and len(parts) == 3:
+            with write_lock, db() as conn:
+                conn.execute("DELETE FROM packaging_changes WHERE id=?", (parts[2],))
+            return self.send_json(packaging_state())
         table = {"channels": "channels", "keywords": "keywords"}.get(parts[1] if len(parts) == 3 else "")
         if parts[0] == "api" and table:
             with write_lock, db() as conn:

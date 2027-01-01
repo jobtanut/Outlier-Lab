@@ -42,8 +42,8 @@ async function api(path, opts = {}) {
 }
 
 // For endpoints that answer with other data (competitors, first weeks): returns it and touches nothing else.
-async function getJSON(path) {
-  const r = await fetch(path), data = await r.json();
+async function getJSON(path, opts = {}) {
+  const r = await fetch(path, { ...opts, body: opts.body ? JSON.stringify(opts.body) : undefined }), data = await r.json();
   if (!r.ok) throw new Error(data.error || "Request failed");
   return data;
 }
